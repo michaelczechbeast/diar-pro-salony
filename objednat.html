@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Objednání termínu</title>
+<link rel="icon" href="/icon.svg">
+<meta name="theme-color" content="#2F5D50">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<script src="/vendor/supabase-2.119.2.js"></script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F6F4EF,#141715);--card:light-dark(#FFFFFF,#1E2220);--ink:light-dark(#1E1E1C,#ECEAE4);
+--mut:light-dark(#5E5B55,#A9A59C);--line:light-dark(#E2DDD3,#323733);--acc:light-dark(#2F5D50,#86C4AD);--accInk:light-dark(#FFFFFF,#0E1A15);
+--wBg:light-dark(#FBEBC8,#3A2F17);--wInk:light-dark(#6E4300,#F2C56B)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{max-width:560px;margin:0 auto;padding:28px 16px 60px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:19px;margin:0}
+.mut{color:var(--mut)}.small{font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:48px;padding:8px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;text-align:left}
+.chip[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.col{flex-direction:column;flex-wrap:nowrap}
+label{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mut)}
+input,textarea{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:8px 12px;font-size:16px}
+textarea{min-height:90px;resize:vertical}
+label.chk{flex-direction:row;align-items:flex-start;gap:10px;color:var(--ink)}
+label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
+.btn{min-height:52px;padding:8px 16px;border-radius:14px;border:0;background:var(--acc);color:var(--accInk);font-weight:700;font-size:17px}
+.btn:disabled{opacity:.6}
+.note{background:var(--wBg);color:var(--wInk);padding:10px 14px;border-radius:12px;font-size:15px;margin:0}
+.more{background:none;border:1px dashed var(--line);border-radius:12px;min-height:48px;padding:8px 14px;color:var(--acc);font-weight:600}
+</style>
+</head>
+<body>
+<main id="app"><p class="mut">Načítám…</p></main>
+<script>
+{
+const DAYS=['Ne','Po','Út','St','Čt','Pá','So'];
+const pad=n=>String(n).padStart(2,'0');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dkey=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [a,b]=s.split('T');const [y,m,d]=a.split('-').map(Number);const [h,mi]=(b||'00:00').split(':').map(Number);return new Date(y,m-1,d,h,mi)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
+const fromMin=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const fday=d=>DAYS[d.getDay()]+' '+d.getDate()+'. '+(d.getMonth()+1)+'.';
+const kc=n=>new Intl.NumberFormat('cs-CZ').format(n)+' Kč';
+const fdur=m=>{const h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(h&&r?' ':'')+(r?r+' min':'')};
+const ERR={SLOT_TAKEN:'Tenhle čas si mezitím někdo zamluvil. Vyberte prosím jiný.',SERVICE_NOT_FOUND:'Tuhle službu už nejde objednat online.',BAD_TIME:'Tenhle čas už nejde vybrat. Zkuste jiný.',BAD_NAME:'Vyplňte prosím jméno a příjmení.',BAD_PHONE:'Zkontrolujte prosím telefonní číslo.',TOO_LONG:'Poznámka nebo e-mail jsou moc dlouhé.',TOO_MANY:'Žádostí je teď moc. Zkuste to prosím později, nebo salonu zavolejte.',SALON_NOT_FOUND:'Salon nebyl nalezen.'};
+const DAYS_AHEAD=60;
+let sb,slug,P,busy=[],st={},showDays=10,msg='';
+
+function windows(d){
+  const k=dkey(d),w=[],o=P.open[d.getDay()];
+  if(o)w.push([toMin(o[0]),toMin(o[1])]);
+  for(const x of P.exc)if(x.date===k&&x.type==='open')w.push([toMin(x.from),toMin(x.to)]);
+  if(P.exc.some(x=>x.date===k&&x.type==='block'&&x.all))return [];
+  return w;
+}
+function blocks(d){
+  const k=dkey(d),out=[];
+  if(windows(d).length)for(const x of P.breaks)if((x.days||[]).includes(d.getDay()))out.push([toMin(x.from),toMin(x.to)]);
+  for(const x of P.exc)if(x.date===k&&x.type==='block')out.push(x.all?[0,1440]:[toMin(x.from),toMin(x.to)]);
+  for(const b of busy)if(b.start.startsWith(k)){const s=toMin(b.start.slice(11,16));out.push([s,s+b.dur])}
+  return out;
+}
+function freeSlots(date,dur){
+  const out=new Set(),now=new Date(),bl=blocks(date),step=P.slot||30;
+  for(const [a,b] of windows(date))for(let m=a;m+dur<=b;m+=step){
+    if(parse(dkey(date)+'T'+fromMin(m))<=new Date(now.getTime()+30*6e4))continue;
+    if(bl.some(([x,y])=>m<y&&x<m+dur))continue;out.add(m);
+  }
+  return [...out].sort((a,b)=>a-b).map(fromMin);
+}
+
+function render(){
+  const app=document.getElementById('app');
+  if(!P){app.innerHTML=`<div class="card"><h1>Salon nenalezen</h1><p class="mut">Odkaz je asi neúplný. Zkontrolujte ho, nebo salonu zavolejte.</p></div>`;return}
+  if(st.done){app.innerHTML=`<div><span class="mut">Objednání termínu</span><h1>${esc(P.name)}</h1></div><div class="card"><h2>Děkujeme!</h2><p style="margin:0">Žádost o termín <b>${esc(st.done)}</b> jsme poslali do salonu. Jakmile ji potvrdí, ozve se vám.</p><button class="more" data-act="again">Objednat další termín</button></div>`;return}
+  const v=P.services.find(x=>x.id===st.svc),days=[];
+  if(v){const t=new Date();t.setHours(0,0,0,0);for(let i=0;i<DAYS_AHEAD&&days.length<showDays;i++){const x=addDays(t,i);if(freeSlots(x,v.dur).length)days.push(x)}}
+  const slots=v&&st.day?freeSlots(parse(st.day),v.dur):[];
+  app.innerHTML=`<div><span class="mut">Objednání termínu</span><h1>${esc(P.name)}</h1></div>
+  ${msg?`<p class="note" role="alert">${esc(msg)}</p>`:''}
+  <section class="card"><h2>1. Co si přejete?</h2><div class="chips col">${P.services.map(x=>`<button class="chip" aria-pressed="${st.svc===x.id}" data-act="svc" data-id="${x.id}">${esc(x.name)} <span style="font-weight:400">· ${fdur(x.dur)} · ${kc(x.price)}</span></button>`).join('')||'<p class="mut">Salon zatím nenabízí objednání online. Zavolejte prosím přímo do salonu.</p>'}</div></section>
+  ${v?`<section class="card"><h2>2. Který den?</h2>${days.length?`<div class="chips">${days.map(x=>`<button class="chip" aria-pressed="${st.day===dkey(x)}" data-act="day" data-id="${dkey(x)}">${fday(x)}</button>`).join('')}</div>${days.length>=showDays?'<button class="more" data-act="moreDays">Ukázat další dny</button>':''}`:'<p class="mut">V nejbližších týdnech už není volno. Zavolejte prosím do salonu.</p>'}
+  ${st.day?`<h2 id="times">Volné časy</h2><div class="chips">${slots.map(t=>`<button class="chip" aria-pressed="${st.time===t}" data-act="time" data-id="${t}">${t}</button>`).join('')||'<span class="mut">Tento den už je plno, zkuste jiný.</span>'}</div>`:''}</section>`:''}
+  ${st.time?`<form class="card" id="f"><h2>3. Vaše údaje</h2><p style="margin:0">${esc(v.name)}, <b>${fday(parse(st.day))} v ${st.time}</b></p>
+  <label>Jméno a příjmení<input name="name" required maxlength="80" autocomplete="name"></label>
+  <label>Telefon<input name="phone" type="tel" required maxlength="20" autocomplete="tel"></label>
+  <label>E-mail (nepovinné)<input name="email" type="email" maxlength="120" autocomplete="email"></label>
+  <label>Poznámka pro salon (nepovinné)<textarea name="note" maxlength="500" placeholder="Např. chtěla bych i masku na suchou pleť"></textarea></label>
+  <label class="chk"><input type="checkbox" name="consent">Souhlasím, že mi salon může poslat připomínku další návštěvy (SMS nebo e-mail). Odhlásit se můžu kdykoli.</label>
+  <button class="btn">Odeslat žádost</button><span class="mut small">Salon vám termín potvrdí. Vaše údaje použije jen salon ${esc(P.name)} pro objednání a připomínky.</span></form>`:''}`;
+}
+async function loadBusy(){
+  const t=new Date();const {data,error}=await sb.rpc('public_busy',{p_slug:slug,p_from:dkey(t),p_to:dkey(addDays(t,DAYS_AHEAD))});
+  if(error)throw error;busy=data||[];
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;msg='';
+  if(a==='svc'){st={svc:id};showDays=10}
+  if(a==='day'){st.day=id;st.time=null}
+  if(a==='time')st.time=id;
+  if(a==='moreDays')showDays+=10;
+  if(a==='again'){st={};loadBusy().catch(()=>{})}
+  render();
+  if(a==='day')document.getElementById('times')?.scrollIntoView({behavior:'smooth',block:'start'});
+  if(a==='time')document.querySelector('#f input')?.focus();
+});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();const f=e.target,F=new FormData(f),g=k=>(F.get(k)||'').toString().trim(),btn=f.querySelector('.btn');
+  btn.disabled=true;btn.textContent='Odesílám…';
+  const {error}=await sb.rpc('request_booking',{p_slug:slug,p_service:st.svc,p_start:st.day+'T'+st.time,p_name:g('name'),p_phone:g('phone'),p_email:g('email'),p_note:g('note'),p_consent:!!F.get('consent')});
+  if(error){const code=Object.keys(ERR).find(k=>(error.message||'').includes(k));msg=ERR[code]||'Odeslání se nepovedlo. Zkuste to prosím znovu, nebo salonu zavolejte.';
+    if(code==='SLOT_TAKEN'||code==='BAD_TIME'){st.time=null;await loadBusy().catch(()=>{})}
+    render();window.scrollTo(0,0);return}
+  st={done:fday(parse(st.day))+' v '+st.time};render();window.scrollTo(0,0);
+});
+(async()=>{
+  slug=(location.pathname.match(/\/s\/([a-z0-9-]+)/i)||[])[1]||new URLSearchParams(location.search).get('s')||'';
+  let cfg=null;try{cfg=await (await fetch('/api/config')).json()}catch(_){}
+  if(!cfg||!cfg.url){document.getElementById('app').innerHTML='<p class="note">Objednávání je dočasně nedostupné. Zavolejte prosím do salonu.</p>';return}
+  sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false}});
+  try{const {data,error}=await sb.rpc('public_salon',{p_slug:slug});if(error)throw error;P=data;
+    if(P){P.open=P.open||{};P.breaks=P.breaks||[];P.exc=P.exc||[];P.services=P.services||[];document.title='Objednání – '+P.name;await loadBusy()}
+  }catch(e){console.error(e);document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst volné termíny. Zkuste to prosím za chvíli.</p>';return}
+  render();
+})();
+}
+</script>
+</body>
+</html>
