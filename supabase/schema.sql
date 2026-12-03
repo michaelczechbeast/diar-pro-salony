@@ -66,7 +66,7 @@ begin
     'open', coalesce(s.settings->'open', '{}'::jsonb),
     'slot', coalesce((s.settings->>'slot')::int, 30),
     'services', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.data->>'name', 'dur', (r.data->>'dur')::int, 'price', (r.data->>'price')::numeric) order by r.data->>'name')
-        from public.records r where r.salon_id = s.id and r.kind = 'service' and (r.data->>'online')::boolean), '[]'::jsonb),
+        from public.records r where r.salon_id = s.id and r.kind = 'service' and coalesce((r.data->>'online')::boolean, true)), '[]'::jsonb),
     'breaks', coalesce((select jsonb_agg(jsonb_build_object('days', r.data->'days', 'from', r.data->>'from', 'to', r.data->>'to'))
         from public.records r where r.salon_id = s.id and r.kind = 'break'), '[]'::jsonb),
     'exc', coalesce((select jsonb_agg(jsonb_build_object('date', r.data->>'date', 'type', r.data->>'type', 'from', r.data->>'from', 'to', r.data->>'to', 'all', coalesce((r.data->>'all')::boolean, false)))
@@ -101,7 +101,7 @@ declare
 begin
   select * into s from public.salons where slug = lower(p_slug) and active;
   if not found then raise exception 'SALON_NOT_FOUND'; end if;
-  select * into svc from public.records where id = p_service and salon_id = s.id and kind = 'service' and (data->>'online')::boolean;
+  select * into svc from public.records where id = p_service and salon_id = s.id and kind = 'service' and coalesce((data->>'online')::boolean, true);
   if not found then raise exception 'SERVICE_NOT_FOUND'; end if;
   if p_start !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$' then raise exception 'BAD_TIME'; end if;
   st := p_start::timestamp; dur := (svc.data->>'dur')::int; en := st + make_interval(mins => dur);
