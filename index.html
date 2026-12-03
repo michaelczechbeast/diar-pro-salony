@@ -593,7 +593,7 @@ async function openSalon(){
   if(!openSalon.poll){openSalon.poll=setInterval(refresh,45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()})}
 }
 async function boot(){
-  let cfg=null;try{cfg=await (await fetch('/api/config')).json()}catch(_){}
+  let cfg=null;try{cfg=await (await fetch('/api/config',{cache:'no-store'})).json()}catch(_){}
   if(!cfg||!cfg.url||!cfg.key){document.getElementById('app').innerHTML='<p class="note">Aplikace ještě není propojená s databází. Ve Vercelu připojte Supabase (viz návod v README) a nasaďte znovu.</p>';return}
   sb=supabase.createClient(cfg.url,cfg.key);
   sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){authView='newpass';setTimeout(renderAuth,0)}});

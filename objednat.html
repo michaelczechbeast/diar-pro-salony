@@ -124,7 +124,7 @@ document.addEventListener('submit',async e=>{
 });
 (async()=>{
   slug=(location.pathname.match(/\/s\/([a-z0-9-]+)/i)||[])[1]||new URLSearchParams(location.search).get('s')||'';
-  let cfg=null;try{cfg=await (await fetch('/api/config')).json()}catch(_){}
+  let cfg=null;try{cfg=await (await fetch('/api/config',{cache:'no-store'})).json()}catch(_){}
   if(!cfg||!cfg.url){document.getElementById('app').innerHTML='<p class="note">Objednávání je dočasně nedostupné. Zavolejte prosím do salonu.</p>';return}
   sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false}});
   try{const {data,error}=await sb.rpc('public_salon',{p_slug:slug});if(error)throw error;P=data;
