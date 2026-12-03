@@ -1,7 +1,7 @@
 {
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/s/:slug", "destination": "/objednat.html" }
+    { "source": "/s/:slug", "destination": "/objednat" }
   ],
   "headers": [
     {
