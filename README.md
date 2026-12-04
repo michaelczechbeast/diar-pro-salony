@@ -23,6 +23,7 @@ Technika: statické stránky na **Vercelu** + databáze a přihlášení **Supab
 ### 3. Založit tabulky
 1. Ve Storage klikněte na Supabase → **Open in Supabase**.
 2. Vlevo **SQL Editor → New query**, vložte celý obsah souboru `supabase/schema.sql` → **Run**. Má skončit „Success“.
+3. Stejně spusťte i `supabase/002_upozorneni.sql` (zvoneček, živá upozornění, zprávy od správce).
 
 ### 4. Nastavit přihlašování v Supabase
 **Authentication → URL Configuration**
@@ -53,3 +54,7 @@ Supabase → **Table Editor → salons** → u salonu `active` = `false`. Objedn
 - Každý salon vidí jen svá data (Row Level Security v `schema.sql`).
 - Veřejná stránka vidí jen název salonu, služby s „Online“, otevírací dobu a obsazené časy – žádná jména ani telefony.
 - Do Vercelu nikdy nedávejte `service_role` klíč jako veřejnou proměnnou.
+
+## Zprávy od správce (zvoneček)
+Supabase → **Table Editor → announcements → Insert row**: vyplňte `title` (nadpis) a `body` (text).
+`salon_id` nechte prázdné = zpráva pro všechny salony, nebo vyberte jeden salon. Salony ji uvidí hned ve zvonečku.

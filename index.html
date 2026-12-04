@@ -95,14 +95,20 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 .client{max-width:560px;margin:0 auto;width:100%}
 .auth{max-width:440px;margin:6vh auto 0;width:100%}
 #sync.err{color:var(--red);font-weight:600}
+.bell{position:relative;width:46px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:inline-flex;align-items:center;justify-content:center;color:var(--ink);flex:none}
+.badge{position:absolute;top:-5px;right:-5px;min-width:21px;height:21px;padding:0 5px;border-radius:11px;background:#C62828;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.bell[hidden],.badge[hidden],#live[hidden]{display:none}
+.nitem{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+#live{position:fixed;right:16px;bottom:16px;z-index:30;max-width:min(440px,calc(100vw - 32px));background:var(--card);border:2px solid var(--wLine);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;gap:14px;align-items:center;justify-content:space-between}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}a.btn.pri{color:var(--accInk)}
 @media(max-width:600px){h1{font-size:26px}nav button{padding:0 11px;font-size:14px}}
 @media(prefers-reduced-motion:no-preference){#modal.on .card{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
 </style>
 </head>
 <body>
-<header><div class="top"><div class="row" style="gap:12px"><span class="brand" id="brand">Diář</span><span id="sync" class="small mut" role="status"></span></div><nav id="nav"></nav></div></header>
+<header><div class="top"><div class="row" style="gap:12px;flex:1 1 auto;flex-wrap:nowrap"><span class="brand" id="brand">Diář</span><span id="sync" class="small mut" role="status"></span><button id="bell" class="bell" style="margin-left:auto" data-act="bell" aria-label="Upozornění" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button></div><nav id="nav"></nav></div></header>
 <main id="app"><p class="mut">Načítám diář…</p></main>
+<div id="live" role="status" aria-live="polite" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="card" id="mbox"></div></div>
 <script>
 {
@@ -179,6 +185,7 @@ function render(){
   const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,nastaveni:vNastaveni}[view]||vDnes;
   document.getElementById('app').innerHTML=(toast?`<p class="note" role="status">${esc(toast)}</p>`:'')+V();
   toast='';
+  updateBell();
 }
 
 function apRow(a,actions){
@@ -361,6 +368,10 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='modal')return;
   switch(act){
     case 'close':close();break;
+    case 'bell':document.getElementById('live').hidden=true;modal(bellPanel());S.salon.seenAt=Date.now();save();updateBell();break;
+    case 'liveX':document.getElementById('live').hidden=true;break;
+    case 'notifPerm':try{await Notification.requestPermission()}catch(_){}modal(bellPanel());break;
+    case 'showAp':{const a=S.appts.find(x=>x.id===id);document.getElementById('modal').classList.remove('on');if(a){weekStart=sow(parse(a.start))}go('kalendar');break}
     case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientovi vědět.';weekStart=sow(parse(m.start));render();break}
     case 'mvNo':close();toast='Nic se nezměnilo.';render();break;
     case 'ok':ap.status='ok';save();close();toast='Termín potvrzen. Dejte klientovi vědět.';render();break;
@@ -526,20 +537,71 @@ async function flush(){
 }
 async function fetchRows(){
   let rows=[],from=0;
-  for(;;){const {data,error}=await sb.from('records').select('id,kind,data').order('id').range(from,from+999);if(error)throw error;rows=rows.concat(data);if(data.length<1000)break;from+=1000}
+  for(;;){const {data,error}=await sb.from('records').select('id,kind,data,updated_at').order('id').range(from,from+999);if(error)throw error;rows=rows.concat(data);if(data.length<1000)break;from+=1000}
   return rows;
 }
 function build(rows){
   S={salon:{...defaults().salon,...(salonRow.settings||{}),name:salonRow.name},services:[],clients:[],appts:[],breaks:[],exc:[]};snap={};
-  for(const r of rows){const key=Object.keys(KINDS).find(k=>KINDS[k]===r.kind);if(!key)continue;S[key].push({id:r.id,...r.data});snap[r.id]=stable(r.data)}
+  for(const r of rows){const key=Object.keys(KINDS).find(k=>KINDS[k]===r.kind);if(!key)continue;S[key].push({id:r.id,...r.data});snap[r.id]=stable(r.data);rowTime[r.id]=Date.parse(r.updated_at)||0}
   snapSalon=stable(salonPayload());
   if(S.services.some(v=>v.online!==true)){for(const v of S.services)v.online=true;setTimeout(save,0)}
 }
 async function refresh(){
   if(!salonRow||saving||dirty||drag||pendingMove||document.getElementById('modal').classList.contains('on'))return;
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
-  try{const rows=await fetchRows();const now={};for(const r of rows)now[r.id]=stable(r.data);
-    if(stable(now)!==stable(snap)&&!dirty&&!saving){build(rows);render()}}catch(e){console.error(e)}
+  try{await fetchAnns();const rows=await fetchRows();const now={};for(const r of rows)now[r.id]=stable(r.data);
+    if(stable(now)!==stable(snap)&&!dirty&&!saving){build(rows);render()}else updateBell()}catch(e){console.error(e)}
+}
+/* ===== Upozornění: zvoneček, živé hlášení ===== */
+let anns=[],rowTime={},rtWait=null;
+async function fetchAnns(){try{const {data,error}=await sb.from('announcements').select('id,title,body,created_at').order('created_at',{ascending:false}).limit(30);if(!error)anns=data||[]}catch(_){}}
+function notifItems(){
+  const reqs=S.appts.filter(a=>a.status==='pending').map(a=>({t:rowTime[a.id]||0,type:'req',a}));
+  return reqs.concat(anns.map(x=>({t:Date.parse(x.created_at)||0,type:'ann',x}))).sort((p,q)=>q.t-p.t);
+}
+function updateBell(){
+  const b=document.getElementById('bell'),n=document.getElementById('bellN');if(!b)return;
+  if(!S||!salonRow){b.hidden=true;return}
+  const seen=S.salon.seenAt||0,c=notifItems().filter(i=>i.t>seen).length;
+  b.hidden=false;n.hidden=!c;n.textContent=c>9?'9+':String(c);b.setAttribute('aria-label',c?'Upozornění, nových: '+c:'Upozornění');
+  document.title=(c?'('+c+') ':'')+'Diář – '+S.salon.name;
+}
+function fwhen(t){if(!t)return '';const d=new Date(t),now=new Date(),m=Math.round((now-d)/6e4);if(m<1)return 'právě teď';if(m<60)return 'před '+m+' min';if(dkey(d)===dkey(now))return 'dnes v '+tkey(d);return fday(d)+' v '+tkey(d)}
+function bellPanel(){
+  const seen=S.salon.seenAt||0,items=notifItems().slice(0,40),perm=('Notification' in window)?Notification.permission:'x';
+  return `<div class="row between"><h2>Upozornění</h2><button class="btn sm" data-act="close">Zavřít</button></div>
+  ${perm==='default'?'<button class="btn sm" data-act="notifPerm" style="align-self:flex-start">Zapnout oznámení na tomto zařízení</button>':''}
+  <div>${items.length?items.map(i=>{const nw=i.t>seen?'<span class="tag">nové</span>':'';
+    if(i.type==='req'){const a=i.a,c=cById(a.clientId)||{name:'?'},v=vById(a.serviceId)||{name:''},d=parse(a.start);
+      return `<div class="nitem"><div class="row between"><b>Žádost o termín</b>${nw}</div><div>${esc(c.name)} · ${fday(d)} v ${tkey(d)} · ${esc(v.name)}</div>${a.note?`<div class="mut small">„${esc(a.note)}“</div>`:''}<div class="mut small">Přišlo ${fwhen(i.t)}</div>
+      <div class="row"><button class="btn pri sm" data-act="ok" data-id="${a.id}">Potvrdit</button><button class="btn sm" data-act="no" data-id="${a.id}">Odmítnout</button><button class="btn sm" data-act="showAp" data-id="${a.id}">V kalendáři</button></div></div>`}
+    const x=i.x;return `<div class="nitem"><div class="row between"><b>${esc(x.title)}</b>${nw}</div>${x.body?`<div style="white-space:pre-line">${esc(x.body)}</div>`:''}<div class="mut small">Od správce portálu · ${fwhen(i.t)}</div></div>`}).join(''):'<p class="empty">Zatím žádná upozornění. Nové žádosti od klientů a zprávy od nás se objeví tady.</p>'}</div>`;
+}
+function beep(){try{const C=new (window.AudioContext||window.webkitAudioContext)();[880,1175].forEach((f,i)=>{const o=C.createOscillator(),g=C.createGain();o.frequency.value=f;o.connect(g);g.connect(C.destination);const t=C.currentTime+i*0.18;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);o.start(t);o.stop(t+0.17)})}catch(_){}}
+function liveBanner(title,text){
+  const el=document.getElementById('live');
+  el.innerHTML=`<div><b>${esc(title)}</b><div>${esc(text)}</div></div><div class="row" style="flex-wrap:nowrap"><button class="btn pri sm" data-act="bell">Ukázat</button><button class="btn sm" data-act="liveX" aria-label="Zavřít">✕</button></div>`;
+  el.hidden=false;clearTimeout(liveBanner.t);liveBanner.t=setTimeout(()=>{el.hidden=true},30000);
+}
+async function pull(){
+  const a=document.activeElement;
+  if(saving||dirty||drag||pendingMove||document.getElementById('modal').classList.contains('on')||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))){clearTimeout(rtWait);rtWait=setTimeout(pull,3000);return}
+  try{build(await fetchRows());render()}catch(e){console.error(e)}
+}
+async function onRequest(rec){
+  const d=rec.data||{},st=d.start?parse(d.start):null;let name='';
+  try{const {data}=await sb.from('records').select('data').eq('id',d.clientId).maybeSingle();name=(data&&data.data&&data.data.name)||''}catch(_){}
+  const text=(name||'Nový klient')+(st?' · '+fday(st)+' v '+tkey(st):'');
+  beep();liveBanner('Nová žádost o termín',text);
+  if(document.hidden&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Nová žádost o termín',{body:text,icon:'/icon.svg',tag:rec.id})}catch(_){}}
+  rowTime[rec.id]=Date.now();pull();
+}
+function startRealtime(){
+  if(startRealtime.ch||!salonRow)return;
+  try{startRealtime.ch=sb.channel('salon-'+salonRow.id)
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'records',filter:'salon_id=eq.'+salonRow.id},p=>{const r=p.new||{};if(r.kind==='appt'&&r.data&&r.data.status==='pending')onRequest(r)})
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'announcements'},async p=>{await fetchAnns();beep();liveBanner('Zpráva od správce portálu',(p.new&&p.new.title)||'');updateBell()})
+    .subscribe()}catch(e){console.error(e)}
 }
 
 function authShell(inner){
@@ -587,8 +649,8 @@ async function openSalon(){
   if(error){authMsg='Nepodařilo se načíst salon: '+error.message;authView='login';renderAuth();return}
   if(!data){authView='setup';renderAuth();return}
   salonRow=data;document.getElementById('app').innerHTML='<p class="mut">Načítám diář…</p>';
-  try{build(await fetchRows())}catch(e){document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst data. Zkontrolujte internet a obnovte stránku.</p>';return}
-  render();setSync('ok');
+  try{await fetchAnns();build(await fetchRows())}catch(e){document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst data. Zkontrolujte internet a obnovte stránku.</p>';return}
+  render();setSync('ok');startRealtime();
   if(!openSalon.poll){openSalon.poll=setInterval(refresh,45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()})}
 }
 async function boot(){
