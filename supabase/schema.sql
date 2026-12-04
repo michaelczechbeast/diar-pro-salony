@@ -4,7 +4,7 @@
 
 create extension if not exists pgcrypto;
 
--- Salon = jeden účet (majitelka). Nastavení (otevírací doba, text připomínky…) je v settings.
+-- Salon = jeden účet (majitel salonu). Nastavení (otevírací doba, text připomínky…) je v settings.
 create table if not exists public.salons (
   id uuid primary key default gen_random_uuid(),
   owner uuid not null unique default auth.uid() references auth.users(id) on delete cascade,
@@ -15,7 +15,7 @@ create table if not exists public.salons (
   created_at timestamptz not null default now()
 );
 
--- Všechna data salonu: služby, klientky, termíny, pauzy, nepřítomnost.
+-- Všechna data salonu: služby, klienti, termíny, pauzy, nepřítomnost.
 create table if not exists public.records (
   id uuid primary key,
   salon_id uuid not null references public.salons(id) on delete cascade,
@@ -31,7 +31,7 @@ begin new.updated_at := now(); return new; end $$;
 drop trigger if exists records_touch on public.records;
 create trigger records_touch before update on public.records for each row execute function public.touch_updated();
 
--- Salon přihlášené uživatelky
+-- Salon přihlášeného účtu
 create or replace function public.my_salon_id() returns uuid
 language sql stable security definer set search_path = public as $$
   select id from public.salons where owner = auth.uid()
@@ -51,9 +51,9 @@ create policy records_owner on public.records for all to authenticated
 revoke all on public.salons, public.records from anon;
 grant select, insert, update, delete on public.salons, public.records to authenticated;
 
--- ===== Veřejné funkce pro objednávkovou stránku (klientky nejsou přihlášené) =====
--- Vrací jen to, co klientka potřebuje: název, služby s „Online“, otevírací dobu, pauzy
--- a nepřítomnost (bez poznámek). Žádná jména ani telefony jiných klientek.
+-- ===== Veřejné funkce pro objednávkovou stránku (klienti nejsou přihlášení) =====
+-- Vrací jen to, co klient potřebuje: název, služby s „Online“, otevírací dobu, pauzy
+-- a nepřítomnost (bez poznámek). Žádná jména ani telefony jiných klientů.
 
 create or replace function public.public_salon(p_slug text) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
@@ -88,7 +88,7 @@ language sql stable security definer set search_path = public as $$
     and r.data->>'start' < to_char(p_to + 1, 'YYYY-MM-DD')
 $$;
 
--- Žádost o termín od klientky. Uloží se jako „čeká na potvrzení“.
+-- Žádost o termín od klienta. Uloží se jako „čeká na potvrzení“.
 create or replace function public.request_booking(
   p_slug text, p_service uuid, p_start text, p_name text, p_phone text,
   p_email text default '', p_note text default '', p_consent boolean default false

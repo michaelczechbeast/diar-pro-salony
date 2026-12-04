@@ -10,9 +10,9 @@
 <script src="/vendor/supabase-2.119.2.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* VOICE: klidný, vlídný, velká písmena a tlačítka pro starší uživatelky
+/* VOICE: klidný, vlídný, velká písmena a tlačítka pro starší uživatele
    IDEA: papírový diář salonu, jen chytřejší
-   PICTURE: samotný diář – dnešek, klientky, týden
+   PICTURE: samotný diář – dnešek, klienti, týden
    COLOUR and TYPE: teplý papír, tmavě zelená, žlutá jen pro „čeká“; Inter
    LAYOUT: horní lišta se záložkami, jeden sloupec obsahu, týden jako mřížka */
 :root{color-scheme:light dark;
@@ -143,7 +143,7 @@ const vById=id=>S.services.find(v=>v.id===id);
 const live=()=>S.appts.filter(a=>a.status!=='cancel');
 function lastVisit(cid){const now=new Date();let best=null;for(const a of S.appts){if(a.clientId===cid&&a.status==='ok'){const d=parse(a.start);if(d<now&&(!best||d>best))best=d}}return best}
 function nextVisit(cid){const now=new Date();let best=null;for(const a of live()){if(a.clientId===cid){const d=parse(a.start);if(d>=now&&(!best||d<best))best=d}}return best}
-function ago(d){if(!d)return 'zatím nebyla';const days=Math.floor((new Date()-d)/864e5);if(days<1)return 'dnes';if(days<7)return 'před '+days+(days===1?' dnem':' dny');const w=Math.floor(days/7);return 'před '+w+(w===1?' týdnem':' týdny')}
+function ago(d){if(!d)return 'zatím bez návštěvy';const days=Math.floor((new Date()-d)/864e5);if(days<1)return 'dnes';if(days<7)return 'před '+days+(days===1?' dnem':' dny');const w=Math.floor(days/7);return 'před '+w+(w===1?' týdnem':' týdny')}
 function overdue(c){const l=lastVisit(c.id);if(!l||nextVisit(c.id))return false;if(c.reminded&&(new Date()-new Date(c.reminded))<14*864e5)return false;return (new Date()-l)/864e5>=S.salon.weeks*7}
 function overlaps(a,ignoreId){const s=parse(a.start).getTime(),e=s+a.dur*6e4;return live().some(b=>b.id!==ignoreId&&(()=>{const bs=parse(b.start).getTime(),be=bs+b.dur*6e4;return s<be&&bs<e})())}
 function windows(d){
@@ -169,14 +169,14 @@ function freeSlots(date,dur){
   return [...out].sort((a,b)=>a-b).map(fromMin);
 }
 
-const TABS=[['dnes','Dnes'],['klientky','Klientky'],['kalendar','Kalendář'],['sluzby','Služby'],['nastaveni','Nastavení']];
+const TABS=[['dnes','Dnes'],['klienti','Klienti'],['kalendar','Kalendář'],['sluzby','Služby'],['nastaveni','Nastavení']];
 function go(v,s){view=v;sel=s??null;render();window.scrollTo(0,0)}
 
 function render(){
   document.getElementById('brand').textContent=S.salon.name;
-  const navV=view==='klientka'?'klientky':view;
+  const navV=view==='klient'?'klienti':view;
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-go="${k}" ${navV===k?'aria-current="page"':''}>${l}</button>`).join('');
-  const V={dnes:vDnes,klientky:vKlientky,klientka:vKlientka,kalendar:vKalendar,sluzby:vSluzby,nastaveni:vNastaveni}[view]||vDnes;
+  const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,nastaveni:vNastaveni}[view]||vDnes;
   document.getElementById('app').innerHTML=(toast?`<p class="note" role="status">${esc(toast)}</p>`:'')+V();
   toast='';
 }
@@ -198,28 +198,28 @@ function vDnes(){
   <div class="row"><button class="btn pri sm" data-act="ok" data-id="${a.id}">Potvrdit</button><button class="btn sm" data-act="no" data-id="${a.id}">Odmítnout</button></div></div>`}).join('')}</section>`:''}
   <div class="grid2">
   <section class="card"><h2>Dnes v salonu</h2><p class="mut small" style="margin:0">Klepnutím na termín ho upravíte, přesunete nebo zrušíte.</p>${today.length?today.map(a=>apRow(a,a.status==='pending'?'<span class="tag">čeká</span>':'')).join(''):'<p class="empty">Dnes nemáte nikoho zapsaného.</p>'}</section>
-  <section class="card"><h2>Je čas připomenout se</h2><p class="mut small" style="margin:0">Klientky, které nebyly přes ${S.salon.weeks} týdnů a nemají další termín.</p>
-  ${od.length?od.slice(0,8).map(c=>`<div class="item"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">naposled ${ago(lastVisit(c.id))}</div></div><button class="btn sm" data-act="remind" data-id="${c.id}">Připomenout</button></div>`).join(''):'<p class="empty">Teď nikoho připomínat nemusíte.</p>'}</section>
+  <section class="card"><h2>Je čas připomenout se</h2><p class="mut small" style="margin:0">Klienti, u kterých je poslední návštěva víc než ${S.salon.weeks} týdnů zpátky a nemají další termín.</p>
+  ${od.length?od.slice(0,8).map(c=>`<div class="item"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${lastVisit(c.id)?'naposled '+ago(lastVisit(c.id)):'zatím bez návštěvy'}</div></div><button class="btn sm" data-act="remind" data-id="${c.id}">Připomenout</button></div>`).join(''):'<p class="empty">Teď nikoho připomínat nemusíte.</p>'}</section>
   </div>`;
 }
 
-function vKlientky(){
+function vKlienti(){
   const list=(client.q||'').trim()?findClients(client.q):S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name,'cs'));
-  return `<div class="row between"><h1>Klientky</h1><button class="btn pri" data-act="newClient">+ Přidat klientku</button></div>
+  return `<div class="row between"><h1>Klienti</h1><button class="btn pri" data-act="newClient">+ Přidat klienta</button></div>
   <label>Hledat<input id="q" type="search" placeholder="Jméno nebo telefon" value="${esc(client.q||'')}" autocomplete="off"></label>
-  <section class="card">${list.length?list.map(c=>`<button class="item" data-act="openClient" data-id="${c.id}"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">naposled ${ago(lastVisit(c.id))}${nextVisit(c.id)?' · další '+fday(nextVisit(c.id)):''}</div></div>${overdue(c)?'<span class="tag">Připomenout</span>':''}</button>`).join(''):'<p class="empty">Žádná klientka neodpovídá.</p>'}</section>`;
+  <section class="card">${list.length?list.map(c=>`<button class="item" data-act="openClient" data-id="${c.id}"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${lastVisit(c.id)?'naposled '+ago(lastVisit(c.id)):'zatím bez návštěvy'}${nextVisit(c.id)?' · další '+fday(nextVisit(c.id)):''}</div></div>${overdue(c)?'<span class="tag">Připomenout</span>':''}</button>`).join(''):'<p class="empty">Nikdo neodpovídá hledání.</p>'}</section>`;
 }
-function vKlientka(){
-  const c=cById(sel);if(!c)return vKlientky();
+function vKlient(){
+  const c=cById(sel);if(!c)return vKlienti();
   const aps=S.appts.filter(a=>a.clientId===c.id).sort((a,b)=>b.start.localeCompare(a.start));
   const st={ok:'',pending:'<span class="tag">čeká</span>',cancel:'<span class="tag">zrušeno</span>'};
-  return `<div class="row between"><div><button class="btn sm" data-go="klientky">← Klientky</button><h1 style="margin-top:10px">${esc(c.name)}</h1></div>
+  return `<div class="row between"><div><button class="btn sm" data-go="klienti">← Klienti</button><h1 style="margin-top:10px">${esc(c.name)}</h1></div>
   <div class="row"><button class="btn pri" data-act="newAp" data-id="${c.id}">+ Termín</button><button class="btn" data-act="remind" data-id="${c.id}">Připomenout</button><button class="btn" data-act="editClient" data-id="${c.id}">Upravit</button></div></div>
   <div class="grid2"><section class="card"><h2>Kontakt</h2>
   <div>${esc(c.phone)||'<span class="mut">bez telefonu</span>'}</div><div>${esc(c.email)||'<span class="mut">bez e-mailu</span>'}</div>
   <div class="small ${c.consent?'':'mut'}">${c.consent?'Souhlasí s připomínkami':'Nemá souhlas s připomínkami'}</div>
   <div><span class="mut small">Poznámka</span><div>${esc(c.note)||'—'}</div></div>
-  <div><span class="mut small">Poslední návštěva</span><div style="font-weight:700;font-size:20px">${lastVisit(c.id)?fday(lastVisit(c.id))+' ('+ago(lastVisit(c.id))+')':'zatím nebyla'}</div></div></section>
+  <div><span class="mut small">Poslední návštěva</span><div style="font-weight:700;font-size:20px">${lastVisit(c.id)?fday(lastVisit(c.id))+' ('+ago(lastVisit(c.id))+')':'zatím bez návštěvy'}</div></div></section>
   <section class="card"><h2>Návštěvy</h2>${aps.length?aps.map(a=>{const d=parse(a.start);return `<button class="item" data-act="openAp" data-id="${a.id}"><div><div style="font-weight:600">${fday(d)} v ${tkey(d)}</div><div class="mut small">${esc((vById(a.serviceId)||{}).name)}${a.note?' · '+esc(a.note):''}</div></div>${st[a.status]}</button>`}).join(''):'<p class="empty">Zatím žádné návštěvy.</p>'}</section></div>`;
 }
 
@@ -249,7 +249,7 @@ function vKalendar(){
     return `<div class="col ${w.length?'':'closed'}" style="height:${(h1-h0)*H}px" data-day="${k}">${w.length?off:'<span class="mut small" style="position:absolute;top:45%;left:0;right:0;text-align:center;pointer-events:none">Zavřeno</span>'}${bl}${aps}</div>`}).join('');
   return `<div class="row between"><h1>${fdate(weekStart)} – ${fdate(end)} ${end.getFullYear()}</h1>
   <div class="row"><button class="btn" data-act="wk" data-n="-7" aria-label="Předchozí týden">‹</button><button class="btn" data-act="wk" data-n="0">Tento týden</button><button class="btn" data-act="wk" data-n="7" aria-label="Další týden">›</button><button class="btn" data-act="newExc">Nastavit nepřítomnost</button><button class="btn pri" data-act="newAp">+ Termín</button></div></div>
-  <p class="mut small" style="margin:0">Klepněte do volného místa a zapíšete termín. Termín přesunete tažením (na tabletu podržte prst), délku změníte tažením za spodní okraj. Šrafované jsou pauzy a nepřítomnost, tam se klientky online neobjednají.</p>
+  <p class="mut small" style="margin:0">Klepněte do volného místa a zapíšete termín. Termín přesunete tažením (na tabletu podržte prst), délku změníte tažením za spodní okraj. Šrafované jsou pauzy a nepřítomnost, tam se klienti online neobjednají.</p>
   <section class="card scroll"><div class="week"><span></span>${days.map(d=>`<div class="dh ${dkey(d)===tk?'today':''}">${DAYS[d.getDay()]}<b>${d.getDate()}.</b></div>`).join('')}
   <div class="hours">${[...Array(h1-h0)].map((_,i)=>`<div>${h0+i}:00</div>`).join('')}<span class="tm" id="tmS"></span><span class="tm" id="tmE"></span></div>${cols}</div></section>`;
 }
@@ -269,7 +269,7 @@ function vNastaveni(){
   <label>Text připomínky<textarea name="tpl">${esc(S.salon.tpl)}</textarea></label><span class="mut small">Do textu se doplní {jméno} a {salon}.</span>
   <h2>Otevírací doba</h2>${[1,2,3,4,5,6,0].map(d=>`<div class="row"><label class="chk" style="width:110px"><input type="checkbox" name="o${d}" ${o[d]?'checked':''}>${DAYSL[d]}</label><select name="f${d}" aria-label="Od">${opt(o[d]?o[d][0]:'09:00')}</select><select name="t${d}" aria-label="Do">${opt(o[d]?o[d][1]:'17:00')}</select></div>`).join('')}
   <button class="btn pri">Uložit nastavení</button></form>
-  <section class="card"><h2>Pravidelné pauzy</h2><p class="mut small" style="margin:0">Třeba oběd. V tu dobu se klientky online neobjednají.</p>
+  <section class="card"><h2>Pravidelné pauzy</h2><p class="mut small" style="margin:0">Třeba oběd. V tu dobu se klienti online neobjednají.</p>
   ${S.breaks.map(x=>`<div class="item"><div><div style="font-weight:600">${esc(x.label||'Pauza')} ${x.from}–${x.to}</div><div class="mut small">${x.days.slice().sort((a,b)=>((a+6)%7)-((b+6)%7)).map(d=>DAYS[d]).join(', ')}</div></div><button class="btn sm red" data-act="delBreak" data-id="${x.id}">Smazat</button></div>`).join('')||'<p class="empty">Žádné pauzy.</p>'}
   <form id="fBreak" style="display:flex;flex-direction:column;gap:10px"><h2>Přidat pauzu</h2><label>Název<input name="label" placeholder="Oběd"></label>
   <div class="chips">${[1,2,3,4,5,6,0].map(d=>`<label class="chk"><input type="checkbox" name="d${d}" ${d>0&&d<6?'checked':''}>${DAYS[d]}</label>`).join('')}</div>
@@ -278,10 +278,10 @@ function vNastaveni(){
   <h2>Nepřítomnost a výjimečně otevřeno</h2><p class="mut small" style="margin:0">Dovolená, lékař, nebo naopak sobota, kdy výjimečně otevřete.</p>
   ${S.exc.filter(x=>x.date>=dkey(new Date())).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<button class="item" data-act="openExc" data-id="${x.id}"><div><div style="font-weight:600">${fday(parse(x.date))} · ${x.all?'celý den':x.from+'–'+x.to}</div><div class="mut small">${x.type==='open'?'Výjimečně otevřeno':'Nepřítomnost'}${x.label?' · '+esc(x.label):''}</div></div></button>`).join('')||'<p class="empty">Nic naplánováno.</p>'}
   <button class="btn" data-act="newExc">+ Nastavit nepřítomnost</button></section>
-  <section class="card"><h2>Odkaz pro klientky</h2><p class="mut small" style="margin:0">Tenhle odkaz dejte na Google, Instagram, web nebo QR kód. Klientky si přes něj pošlou žádost o termín.</p>
+  <section class="card"><h2>Odkaz pro klienty</h2><p class="mut small" style="margin:0">Tenhle odkaz dejte na Google, Instagram, web nebo QR kód. Klienti si přes něj pošlou žádost o termín.</p>
   <div class="card" style="background:var(--soft);word-break:break-all;font-weight:600">${esc(publicUrl())}</div>
   <div class="row"><button class="btn" data-act="copyTxt" data-txt="${esc(publicUrl())}">Zkopírovat odkaz</button><a class="btn" href="${esc(publicUrl())}" target="_blank" rel="noopener">Otevřít</a></div>
-  <h2>Účet</h2><div class="mut small">Přihlášená: ${esc(userEmail)}</div>
+  <h2>Účet</h2><div class="mut small">Přihlášený účet: ${esc(userEmail)}</div>
   <div class="row"><button class="btn" data-act="copyBk">Zkopírovat zálohu dat</button><button class="btn red" data-act="logout">Odhlásit se</button></div></section></div>`;
 }
 
@@ -293,20 +293,20 @@ function apForm(a){
   return `<form id="fAp" data-id="${a.id||''}"><div style="display:flex;flex-direction:column;gap:12px"><h2>${isNew?'Nový termín':'Upravit termín'}</h2>
   <input type="hidden" name="client" value="${c?c.id:''}">
   <div id="cpick">${c?pickedHtml(c):searchHtml('')}</div>
-  <div id="newC" class="row" style="display:none"><label style="flex:1">Jméno nové klientky<input name="cname"></label><label style="flex:1">Telefon<input name="cphone" type="tel"></label></div>
+  <div id="newC" class="row" style="display:none"><label style="flex:1">Jméno nového klienta<input name="cname"></label><label style="flex:1">Telefon<input name="cphone" type="tel"></label></div>
   <label>Služba<select name="svc">${S.services.map(v=>`<option value="${v.id}" ${a.serviceId===v.id?'selected':''}>${esc(v.name)} (${v.dur} min)</option>`).join('')}</select></label>
   <div class="row"><label style="flex:1">Den<input name="date" type="date" value="${a.start?a.start.slice(0,10):dkey(new Date())}" required></label><label style="flex:1">Čas<input name="time" type="time" step="900" value="${a.start?a.start.slice(11,16):'09:00'}" required></label></div>
   <label>Délka<select name="dur">${[...Array(32)].map((_,i)=>{const m=(i+1)*15,cur=a.dur||(vById(a.serviceId)||{dur:60}).dur;return `<option value="${m}" ${m===cur?'selected':''}>${fdur(m)}</option>`}).join('')}</select></label>
   <label>Poznámka<input name="note" value="${esc(a.note||'')}"></label><p id="apErr" class="note" style="display:none"></p>
   <div class="row"><button class="btn pri">Uložit</button><button type="button" class="btn" data-act="close">Zavřít</button>${isNew?`<button type="button" class="btn" data-act="toBlock">Místo toho zablokovat tento čas</button>`:''}</div></div></form>`;
 }
-function searchHtml(q){return `<label>Klientka<input id="cq" placeholder="Začněte psát jméno nebo telefon" autocomplete="off" value="${esc(q)}"></label><div class="sug" id="csug"></div>`}
+function searchHtml(q){return `<label>Klient<input id="cq" placeholder="Začněte psát jméno nebo telefon" autocomplete="off" value="${esc(q)}"></label><div class="sug" id="csug"></div>`}
 function pickedHtml(c){return `<div class="picked"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${esc(c.phone)}</div></div><button type="button" class="btn sm" data-act="unpick">Změnit</button></div>`}
 function sugHtml(q){
   const r=findClients(q),more=r.length>6;
   return r.slice(0,6).map(c=>`<button type="button" data-act="pickC" data-id="${c.id}"><b>${esc(c.name)}</b> <span class="mut small">${esc(c.phone)}</span></button>`).join('')
     +(more?`<div class="mut small" style="padding:8px 12px">a dalších ${r.length-6}, pište dál…</div>`:'')
-    +(q.trim()?`<button type="button" data-act="pickNew">+ Nová klientka „${esc(q.trim())}“</button>`:'');
+    +(q.trim()?`<button type="button" data-act="pickNew">+ Nový klient „${esc(q.trim())}“</button>`:'');
 }
 function excForm(x){
   return `<form id="fExc" data-id="${x.id||''}"><div style="display:flex;flex-direction:column;gap:12px"><h2>${x.id?'Upravit nepřítomnost':'Nastavit nepřítomnost'}</h2>
@@ -322,15 +322,15 @@ function apDetail(a){
   return `<h2>${esc(c.name)}</h2><div style="font-size:20px;font-weight:700">${fday(d)} · ${tkey(d)}–${tkey(new Date(d.getTime()+a.dur*6e4))}</div><div>Délka: <b>${fdur(a.dur)}</b></div><div class="mut">${esc(v.name)}${a.note?' · „'+esc(a.note)+'“':''}</div>
   ${a.status==='pending'?'<span class="tag" style="align-self:flex-start">Čeká na potvrzení</span>':''}
   <div class="row">${a.status==='pending'?`<button class="btn pri" data-act="ok" data-id="${a.id}">Potvrdit</button>`:''}
-  <button class="btn" data-act="editAp" data-id="${a.id}">Upravit</button><button class="btn" data-act="openClient" data-id="${c.id}">Karta klientky</button>
+  <button class="btn" data-act="editAp" data-id="${a.id}">Upravit</button><button class="btn" data-act="openClient" data-id="${c.id}">Karta klienta</button>
   <button class="btn red" data-act="${a.status==='pending'?'no':'cancel'}" data-id="${a.id}">${a.status==='pending'?'Odmítnout':'Zrušit termín'}</button><button class="btn" data-act="close">Zavřít</button></div>`;
 }
 function clientForm(c){
-  return `<form id="fC" data-id="${c.id||''}"><div style="display:flex;flex-direction:column;gap:12px"><h2>${c.id?'Upravit klientku':'Nová klientka'}</h2>
+  return `<form id="fC" data-id="${c.id||''}"><div style="display:flex;flex-direction:column;gap:12px"><h2>${c.id?'Upravit klienta':'Nový klient'}</h2>
   <label>Jméno a příjmení<input name="name" value="${esc(c.name||'')}" required></label><label>Telefon<input name="phone" type="tel" value="${esc(c.phone||'')}"></label>
   <label>E-mail<input name="email" type="email" value="${esc(c.email||'')}"></label><label>Poznámka<textarea name="note">${esc(c.note||'')}</textarea></label>
   <label class="chk"><input type="checkbox" name="consent" ${c.consent?'checked':''}>Souhlasí se zasíláním připomínek</label>
-  <div class="row"><button class="btn pri">Uložit</button><button type="button" class="btn" data-act="close">Zavřít</button>${c.id?`<button type="button" class="btn red" data-act="delClient" data-id="${c.id}">Smazat klientku</button>`:''}</div></div></form>`;
+  <div class="row"><button class="btn pri">Uložit</button><button type="button" class="btn" data-act="close">Zavřít</button>${c.id?`<button type="button" class="btn red" data-act="delClient" data-id="${c.id}">Smazat klienta</button>`:''}</div></div></form>`;
 }
 function svcForm(v){
   return `<form id="fS" data-id="${v.id||''}"><div style="display:flex;flex-direction:column;gap:12px"><h2>${v.id?'Upravit službu':'Nová služba'}</h2>
@@ -341,7 +341,7 @@ function svcForm(v){
 function remindBox(c){
   const first=c.name.split(' ')[0],txt=S.salon.tpl.replaceAll('{jméno}',first).replaceAll('{salon}',S.salon.name);
   const tel=(c.phone||'').replace(/\s/g,'');
-  return `<h2>Připomínka pro ${esc(c.name)}</h2>${c.consent?'':'<p class="note">Klientka nemá zaškrtnutý souhlas s připomínkami. Zprávu posílejte jen pokud o ni stojí.</p>'}
+  return `<h2>Připomínka pro ${esc(c.name)}</h2>${c.consent?'':'<p class="note">Klient nemá zaškrtnutý souhlas s připomínkami. Zprávu posílejte jen pokud o ni stojí.</p>'}
   <div class="card" style="background:var(--soft)">${esc(txt)}</div>
   <div class="row">${tel?`<a class="btn pri" style="text-decoration:none;display:inline-flex;align-items:center" href="sms:${esc(tel)}?body=${encodeURIComponent(txt)}">Otevřít SMS</a>`:''}${c.email?`<a class="btn" style="text-decoration:none;display:inline-flex;align-items:center;color:var(--ink)" href="mailto:${esc(c.email)}?subject=${encodeURIComponent(S.salon.name)}&body=${encodeURIComponent(txt)}">Otevřít e-mail</a>`:''}
   <button class="btn" data-act="copyTxt" data-txt="${esc(txt)}">Zkopírovat text</button></div>
@@ -361,18 +361,18 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='modal')return;
   switch(act){
     case 'close':close();break;
-    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientce vědět.';weekStart=sow(parse(m.start));render();break}
+    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientovi vědět.';weekStart=sow(parse(m.start));render();break}
     case 'mvNo':close();toast='Nic se nezměnilo.';render();break;
-    case 'ok':ap.status='ok';save();close();toast='Termín potvrzen. Klientce dejte vědět.';render();break;
-    case 'no':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Opravdu odmítnout?';break}ap.status='cancel';save();close();toast='Žádost odmítnuta. Navrhněte klientce jiný čas.';render();break;
+    case 'ok':ap.status='ok';save();close();toast='Termín potvrzen. Dejte klientovi vědět.';render();break;
+    case 'no':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Opravdu odmítnout?';break}ap.status='cancel';save();close();toast='Žádost odmítnuta. Navrhněte klientovi jiný čas.';render();break;
     case 'cancel':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Opravdu zrušit termín?';break}ap.status='cancel';save();close();render();break;
     case 'newAp':modal(apForm({clientId:id||undefined,serviceId:S.services[0]?.id}));break;
     case 'openAp':modal(apDetail(ap));break;
     case 'editAp':modal(apForm(ap));break;
-    case 'openClient':close();go('klientka',id);break;
+    case 'openClient':close();go('klient',id);break;
     case 'newClient':modal(clientForm({consent:false}));break;
     case 'editClient':modal(clientForm(cById(id)));break;
-    case 'delClient':if(b.dataset.sure){S.clients=S.clients.filter(c=>c.id!==id);S.appts=S.appts.filter(a=>a.clientId!==id);save();close();go('klientky')}else{b.dataset.sure=1;b.textContent='Opravdu smazat i s návštěvami?'}break;
+    case 'delClient':if(b.dataset.sure){S.clients=S.clients.filter(c=>c.id!==id);S.appts=S.appts.filter(a=>a.clientId!==id);save();close();go('klienti')}else{b.dataset.sure=1;b.textContent='Opravdu smazat i s návštěvami?'}break;
     case 'remind':modal(remindBox(cById(id)));break;
     case 'reminded':cById(id).reminded=new Date().toISOString();save();close();render();break;
     case 'copyTxt':try{await navigator.clipboard.writeText(b.dataset.txt);b.textContent='Zkopírováno'}catch(_){b.textContent='Kopírování nejde, označte text ručně'}break;
@@ -381,7 +381,7 @@ document.addEventListener('click',async e=>{
     case 'editSvc':modal(svcForm(vById(id)));break;
     case 'delSvc':if(b.dataset.sure){S.services=S.services.filter(v=>v.id!==id);save();close();render()}else{b.dataset.sure=1;b.textContent='Opravdu smazat?'}break;
     case 'pickC':{const f=document.getElementById('fAp');f.client.value=id;document.getElementById('cpick').innerHTML=pickedHtml(cById(id));document.getElementById('newC').style.display='none';break}
-    case 'pickNew':{const f=document.getElementById('fAp'),q=document.getElementById('cq').value.trim();f.client.value='__new';f.cname.value=q;document.getElementById('cpick').innerHTML=`<div class="picked"><div style="font-weight:600">Nová klientka</div><button type="button" class="btn sm" data-act="unpick">Změnit</button></div>`;document.getElementById('newC').style.display='flex';f.cphone.focus();break}
+    case 'pickNew':{const f=document.getElementById('fAp'),q=document.getElementById('cq').value.trim();f.client.value='__new';f.cname.value=q;document.getElementById('cpick').innerHTML=`<div class="picked"><div style="font-weight:600">Nový klient</div><button type="button" class="btn sm" data-act="unpick">Změnit</button></div>`;document.getElementById('newC').style.display='flex';f.cphone.focus();break}
     case 'unpick':{const f=document.getElementById('fAp');f.client.value='';document.getElementById('newC').style.display='none';document.getElementById('cpick').innerHTML=searchHtml('');document.getElementById('cq').focus();break}
     case 'toBlock':{const f=document.getElementById('fAp'),dur=(vById(f.svc.value)||{dur:60}).dur,st=toMin(f.time.value||'09:00');modal(excForm({type:'block',date:f.date.value,from:f.time.value,to:fromMin(Math.min(st+dur,1439))}));break}
     case 'newExc':modal(excForm({type:'block'}));break;
@@ -455,8 +455,8 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,F=new FormData(f),g=k=>(F.get(k)||'').toString().trim();
   if(f.id==='fAp'){
     let cid=g('client');
-    if(!cid){const er=document.getElementById('apErr');er.style.display='block';er.textContent='Vyberte klientku ze seznamu, nebo přidejte novou.';return}
-    if(cid==='__new'){if(!g('cname')){const er=document.getElementById('apErr');er.style.display='block';er.textContent='Vyplňte jméno nové klientky.';return}
+    if(!cid){const er=document.getElementById('apErr');er.style.display='block';er.textContent='Vyberte klienta ze seznamu, nebo přidejte nového.';return}
+    if(cid==='__new'){if(!g('cname')){const er=document.getElementById('apErr');er.style.display='block';er.textContent='Vyplňte jméno nového klienta.';return}
       const c={id:uid(),name:g('cname'),phone:g('cphone'),email:'',note:'',consent:false};S.clients.push(c);cid=c.id}
     const v=vById(g('svc'));if(!v){const er=document.getElementById('apErr');er.style.display='block';er.textContent='Nejdřív přidejte službu v záložce Služby.';return}
     const data={clientId:cid,serviceId:v.id,start:g('date')+'T'+g('time'),dur:+g('dur')||v.dur,note:g('note')};
@@ -468,7 +468,7 @@ document.addEventListener('submit',e=>{
   if(f.id==='fC'){
     const data={name:g('name'),phone:g('phone'),email:g('email'),note:g('note'),consent:!!F.get('consent')};
     let c=cById(f.dataset.id);if(c)Object.assign(c,data);else{c={id:uid(),...data};S.clients.push(c)}
-    save();close();go('klientka',c.id);
+    save();close();go('klient',c.id);
   }
   if(f.id==='fS'){
     const data={name:g('name'),dur:+g('dur'),price:+g('price'),online:true};
@@ -484,7 +484,7 @@ document.addEventListener('submit',e=>{
     const data={type:g('type')||'block',date:g('date'),from:g('from'),to:g('to'),all:g('type')!=='open'&&!!F.get('all'),label:g('label')};
     if(!data.all&&toMin(data.to||'0:0')<=toMin(data.from||'0:0')){const er=document.getElementById('exErr');er.style.display='block';er.textContent='Čas „do“ musí být později než „od“.';return}
     const x=S.exc.find(y=>y.id===f.dataset.id);if(x)Object.assign(x,data);else S.exc.push({id:uid(),...data});
-    save();close();weekStart=sow(parse(data.date));toast=data.type==='open'?'Výjimečně otevřeno uloženo. Klientky se teď můžou objednat i v tuto dobu.':'Čas zablokován. Klientky se v tuto dobu online neobjednají.';render();
+    save();close();weekStart=sow(parse(data.date));toast=data.type==='open'?'Výjimečně otevřeno uloženo. Klienti se teď můžou objednat i v tuto dobu.':'Čas zablokován. Klienti se v tuto dobu online neobjednají.';render();
   }
   if(f.id==='fBreak'){
     const days=[0,1,2,3,4,5,6].filter(d=>F.get('d'+d));
@@ -555,7 +555,7 @@ function renderAuth(){
   if(v==='forgot')authShell(`<h1>Zapomenuté heslo</h1><form id="aForgot" style="display:flex;flex-direction:column;gap:12px"><label>E-mail<input name="email" type="email" required autocomplete="email"></label><button class="btn pri">Poslat odkaz na nové heslo</button></form><button class="btn sm" data-auth="login">Zpět na přihlášení</button>`);
   if(v==='newpass')authShell(`<h1>Nové heslo</h1><form id="aNew" style="display:flex;flex-direction:column;gap:12px"><label>Nové heslo (aspoň 8 znaků)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn pri">Uložit heslo</button></form>`);
   if(v==='setup')authShell(`<h1>Váš salon</h1><p class="mut" style="margin:0">Ještě název a adresu objednávkové stránky.</p><form id="aSetup" style="display:flex;flex-direction:column;gap:12px"><label>Název salonu<input name="name" required maxlength="80" id="sName"></label>
-    <label>Adresa pro klientky<input name="slug" required id="sSlug" pattern="[a-z0-9][a-z0-9\\-]{2,40}" placeholder="napr-salon-novak"></label><span class="mut small">Odkaz bude: ${esc(location.origin)}/s/<b id="sPrev">…</b></span><button class="btn pri">Začít používat diář</button></form><button class="btn sm" data-act="logout">Odhlásit se</button>`);
+    <label>Adresa pro klienty<input name="slug" required id="sSlug" pattern="[a-z0-9][a-z0-9\\-]{2,40}" placeholder="napr-salon-novak"></label><span class="mut small">Odkaz bude: ${esc(location.origin)}/s/<b id="sPrev">…</b></span><button class="btn pri">Začít používat diář</button></form><button class="btn sm" data-act="logout">Odhlásit se</button>`);
   authMsg='';
 }
 const AUTH_ERR=m=>/Invalid login/i.test(m)?'Špatný e-mail nebo heslo.':/not confirmed/i.test(m)?'Nejdřív potvrďte e-mail – odkaz přišel do schránky.':/already registered/i.test(m)?'Tenhle e-mail už má účet. Přihlaste se.':/rate limit/i.test(m)?'Moc pokusů za sebou. Zkuste to za chvíli.':'Nepovedlo se: '+m;

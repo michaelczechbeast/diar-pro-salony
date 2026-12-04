@@ -2,8 +2,8 @@
 
 Jednoduchý diář a objednávání pro menší salony.
 
-- `/` – aplikace pro salon (přihlášení, klientky, kalendář, služby, nastavení)
-- `/s/<adresa-salonu>` – veřejná stránka, kde si klientky pošlou žádost o termín
+- `/` – aplikace pro salon (přihlášení, klienti, kalendář, služby, nastavení)
+- `/s/<adresa-salonu>` – veřejná stránka, kde si klienti pošlou žádost o termín
 - `supabase/schema.sql` – databáze, zabezpečení a funkce pro objednávání
 
 Technika: statické stránky na **Vercelu** + databáze a přihlášení **Supabase**. Žádný build, žádné npm.
@@ -39,7 +39,7 @@ Vercel → **Deployments** → u posledního nasazení **⋯ → Redeploy**. Te�
 ### 6. První salon
 1. Na adrese aplikace klikněte **Nový salon – registrace**, zadejte e-mail salonu a heslo.
 2. Potvrďte e-mail, přihlaste se, vyplňte název salonu a adresu objednávkové stránky.
-3. Přidejte služby, otevírací dobu, pauzy – a odkaz z Nastavení dejte klientkám.
+3. Přidejte služby, otevírací dobu, pauzy – a odkaz z Nastavení dejte klientům.
 
 ### Až budou salony platit
 - **Supabase**: na bezplatném tarifu se projekt po týdnu bez provozu uspí. S platícími salony přejděte na placený tarif.
