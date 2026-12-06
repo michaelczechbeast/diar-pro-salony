@@ -232,18 +232,18 @@ function vKlienti(){
   <label>Hledat<input id="q" type="search" placeholder="Jméno nebo telefon" value="${esc(client.q||'')}" autocomplete="off"></label>
   <section class="card">${list.length?list.map(c=>`<button class="item" data-act="openClient" data-id="${c.id}"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${lastVisit(c.id)?'naposled '+ago(lastVisit(c.id)):'zatím bez návštěvy'}${nextVisit(c.id)?' · další '+fday(nextVisit(c.id)):''}</div></div>${overdue(c)?'<span class="tag">Připomenout</span>':''}</button>`).join(''):'<p class="empty">Nikdo neodpovídá hledání.</p>'}</section>`;
 }
-function vKlient(){
-  const c=cById(sel);if(!c)return vKlienti();
+function vKlient(){return vKlienti()}
+function clientBox(c){
+  if(!c)return '';
   const aps=S.appts.filter(a=>a.clientId===c.id).sort((a,b)=>b.start.localeCompare(a.start));
-  const st={ok:'',pending:'<span class="tag">čeká</span>',cancel:'<span class="tag">zrušeno</span>'};
-  return `<div class="row between"><div><button class="btn sm" data-go="klienti">← Klienti</button><h1 style="margin-top:10px">${esc(c.name)}</h1></div>
-  <div class="row"><button class="btn pri" data-act="newAp" data-id="${c.id}">+ Termín</button><button class="btn" data-act="remind" data-id="${c.id}">Připomenout</button><button class="btn" data-act="editClient" data-id="${c.id}">Upravit</button></div></div>
-  <div class="grid2"><section class="card"><h2>Kontakt</h2>
-  <div>${esc(c.phone)||'<span class="mut">bez telefonu</span>'}</div><div>${esc(c.email)||'<span class="mut">bez e-mailu</span>'}</div>
-  <div class="small ${c.consent?'':'mut'}">${c.consent?'Souhlasí s připomínkami':'Nemá souhlas s připomínkami'}</div>
-  <div><span class="mut small">Poznámka</span><div>${esc(c.note)||'—'}</div></div>
-  <div><span class="mut small">Poslední návštěva</span><div style="font-weight:700;font-size:20px">${lastVisit(c.id)?fday(lastVisit(c.id))+' ('+ago(lastVisit(c.id))+')':'zatím bez návštěvy'}</div></div></section>
-  <section class="card"><h2>Návštěvy</h2>${aps.length?aps.map(a=>{const d=parse(a.start);return `<button class="item" data-act="openAp" data-id="${a.id}"><div><div style="font-weight:600">${fday(d)} v ${tkey(d)}</div><div class="mut small">${esc((vById(a.serviceId)||{}).name)}${a.note?' · '+esc(a.note):''}</div></div>${st[a.status]}</button>`}).join(''):'<p class="empty">Zatím žádné návštěvy.</p>'}</section></div>`;
+  const st={ok:'',pending:'<span class="tag">čeká</span>',cancel:'<span class="tag">zrušeno</span>'},lv=lastVisit(c.id);
+  return `<div class="row between"><h2 style="margin:0;font-size:24px">${esc(c.name)}</h2><button class="btn sm" data-act="close" aria-label="Zavřít">✕</button></div>
+  <div class="row"><button class="btn pri" data-act="newAp" data-id="${c.id}">+ Termín</button><button class="btn" data-act="remind" data-id="${c.id}">Připomenout</button><button class="btn" data-act="editClient" data-id="${c.id}">Upravit</button></div>
+  <div><span class="mut small">Poslední návštěva</span><div style="font-weight:700;font-size:20px">${lv?fday(lv)+' ('+ago(lv)+')':'zatím bez návštěvy'}</div></div>
+  <div><span class="mut small">Kontakt</span><div>${c.phone?`<a style="color:var(--acc);font-weight:600" href="tel:${esc(c.phone.replace(/\s/g,''))}">${esc(c.phone)}</a>`:'<span class="mut">bez telefonu</span>'}${c.email?' · '+esc(c.email):''}</div>
+  <div class="small ${c.consent?'':'mut'}">${c.consent?'Souhlasí s připomínkami':'Nemá souhlas s připomínkami'}</div></div>
+  <div><span class="mut small">Poznámka</span><div style="white-space:pre-line">${esc(c.note)||'—'}</div></div>
+  <div><span class="mut small">Návštěvy (${aps.length})</span>${aps.length?aps.map(a=>{const d=parse(a.start);return `<button class="item" data-act="openAp" data-id="${a.id}"><div><div style="font-weight:600">${fday(d)} v ${tkey(d)} ${st[a.status]||''}</div><div class="mut small">${esc((vById(a.serviceId)||{}).name||'')}${a.note?' · '+esc(a.note):''}</div></div></button>`}).join(''):'<p class="empty">Zatím žádné návštěvy.</p>'}</div>`;
 }
 
 let RANGE=[8,18];
@@ -496,7 +496,7 @@ document.addEventListener('click',async e=>{
     case 'newAp':modal(apForm({clientId:id||undefined,serviceId:S.services[0]?.id}));break;
     case 'openAp':modal(apDetail(ap));break;
     case 'editAp':modal(apForm(ap));break;
-    case 'openClient':close();go('klient',id);break;
+    case 'openClient':modal(clientBox(cById(id)));break;
     case 'newClient':modal(clientForm({consent:false}));break;
     case 'editClient':modal(clientForm(cById(id)));break;
     case 'delClient':if(b.dataset.sure){S.clients=S.clients.filter(c=>c.id!==id);S.appts=S.appts.filter(a=>a.clientId!==id);save();close();go('klienti')}else{b.dataset.sure=1;b.textContent='Opravdu smazat i s návštěvami?'}break;
@@ -597,7 +597,7 @@ document.addEventListener('submit',e=>{
   if(f.id==='fC'){
     const data={name:g('name'),phone:g('phone'),email:g('email'),note:g('note'),consent:!!F.get('consent')};
     let c=cById(f.dataset.id);if(c)Object.assign(c,data);else{c={id:uid(),...data};S.clients.push(c)}
-    save();close();go('klient',c.id);
+    save();render();modal(clientBox(c));
   }
   if(f.id==='fS'){
     const data={name:g('name'),dur:+g('dur'),price:+g('price'),desc:g('desc').trim(),online:true};
