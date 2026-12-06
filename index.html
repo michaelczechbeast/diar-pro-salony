@@ -263,8 +263,8 @@ function vKalendar(){
 
 function vSluzby(){
   return `<div class="row between"><h1>Moje služby</h1><button class="btn pri" data-act="newSvc">+ Přidat službu</button></div>
-  <p class="mut" style="margin:0">Klepnutím na službu změníte název, délku nebo cenu.</p>
-  <section class="card">${S.services.length?S.services.map(v=>`<button class="item" data-act="editSvc" data-id="${v.id}"><div><div style="font-weight:600">${esc(v.name)}</div><div class="mut small">${fdur(v.dur)} · ${kc(v.price)}</div></div><span class="btn sm" style="display:inline-flex;align-items:center">Upravit</span></button>`).join(''):'<p class="empty">Zatím žádné služby. Přidejte první.</p>'}</section>`;
+  <p class="mut" style="margin:0">Klepnutím na službu změníte název, délku, cenu nebo popis.</p>
+  <section class="card">${S.services.length?S.services.map(v=>`<button class="item" data-act="editSvc" data-id="${v.id}"><div><div style="font-weight:600">${esc(v.name)}</div><div class="mut small">${fdur(v.dur)} · ${kc(v.price)}</div>${v.desc?`<div class="mut small" style="margin-top:2px">${esc(v.desc)}</div>`:''}</div><span class="btn sm" style="display:inline-flex;align-items:center">Upravit</span></button>`).join(''):'<p class="empty">Zatím žádné služby. Přidejte první.</p>'}</section>`;
 }
 
 function vNastaveni(){
@@ -343,6 +343,7 @@ function svcForm(v){
   return `<form id="fS" data-id="${v.id||''}"><div style="display:flex;flex-direction:column;gap:12px"><h2>${v.id?'Upravit službu':'Nová služba'}</h2>
   <label>Název<input name="name" value="${esc(v.name||'')}" required></label>
   <div class="row"><label style="flex:1">Délka<select name="dur">${[...Array(32)].map((_,i)=>(i+1)*15).map(n=>`<option value="${n}" ${(v.dur||60)===n?'selected':''}>${fdur(n)}</option>`).join('')}</select></label><label style="flex:1">Cena (Kč)<input name="price" type="number" min="0" step="10" value="${v.price??''}" required></label></div>
+  <label>Popis pro klienty <span class="mut small">(nepovinné, ukáže se při objednání)</span><textarea name="desc" rows="3" maxlength="300" placeholder="Např. čištění pleti, maska a masáž obličeje.">${esc(v.desc||'')}</textarea></label>
   <div class="row"><button class="btn pri">Uložit</button><button type="button" class="btn" data-act="close">Zavřít</button>${v.id?`<button type="button" class="btn red" data-act="delSvc" data-id="${v.id}">Smazat</button>`:''}</div></div></form>`;
 }
 function remindBox(c){
@@ -482,7 +483,7 @@ document.addEventListener('submit',e=>{
     save();close();go('klient',c.id);
   }
   if(f.id==='fS'){
-    const data={name:g('name'),dur:+g('dur'),price:+g('price'),online:true};
+    const data={name:g('name'),dur:+g('dur'),price:+g('price'),desc:g('desc').trim(),online:true};
     const v=vById(f.dataset.id);if(v)Object.assign(v,data);else S.services.push({id:uid(),...data});
     save();close();render();
   }

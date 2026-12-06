@@ -65,7 +65,7 @@ begin
     'name', s.name,
     'open', coalesce(s.settings->'open', '{}'::jsonb),
     'slot', coalesce((s.settings->>'slot')::int, 30),
-    'services', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.data->>'name', 'dur', (r.data->>'dur')::int, 'price', (r.data->>'price')::numeric) order by r.data->>'name')
+    'services', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.data->>'name', 'dur', (r.data->>'dur')::int, 'price', (r.data->>'price')::numeric, 'desc', nullif(r.data->>'desc', '')) order by r.data->>'name')
         from public.records r where r.salon_id = s.id and r.kind = 'service' and coalesce((r.data->>'online')::boolean, true)), '[]'::jsonb),
     'breaks', coalesce((select jsonb_agg(jsonb_build_object('days', r.data->'days', 'from', r.data->>'from', 'to', r.data->>'to'))
         from public.records r where r.salon_id = s.id and r.kind = 'break'), '[]'::jsonb),
