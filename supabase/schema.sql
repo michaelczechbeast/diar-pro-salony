@@ -131,6 +131,11 @@ begin
 
   select r.id into cid from public.records r where r.salon_id = s.id and r.kind = 'client'
     and right(regexp_replace(coalesce(r.data->>'phone',''), '\D', '', 'g'), 9) = right(ph, 9) limit 1;
+  -- když telefon nesedí, zkusit stejný e-mail (aby se nevytvořil druhý záznam téhož klienta)
+  if cid is null and position('@' in coalesce(p_email,'')) > 1 then
+    select r.id into cid from public.records r where r.salon_id = s.id and r.kind = 'client'
+      and lower(trim(r.data->>'email')) = lower(trim(p_email)) limit 1;
+  end if;
   if cid is null then
     cid := gen_random_uuid();
     insert into public.records (id, salon_id, kind, data) values (cid, s.id, 'client', jsonb_build_object(

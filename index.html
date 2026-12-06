@@ -222,15 +222,20 @@ function vDnes(){
   <div class="grid2">
   <section class="card"><h2>Dnes v salonu</h2><p class="mut small" style="margin:0">Klepnutím na termín ho upravíte, přesunete nebo zrušíte.</p>${today.length?today.map(a=>apRow(a,a.status==='pending'?'<span class="tag">čeká</span>':'')).join(''):'<p class="empty">Dnes nemáte nikoho zapsaného.</p>'}</section>
   <section class="card"><h2>Je čas připomenout se</h2><p class="mut small" style="margin:0">Klienti, u kterých je poslední návštěva víc než ${S.salon.weeks} týdnů zpátky a nemají další termín.</p>
+  ${od.length>8?`<button class="btn sm" data-act="cf" data-id="due">Zobrazit všech ${od.length}</button>`:''}
   ${od.length?od.slice(0,8).map(c=>`<div class="item"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${lastVisit(c.id)?'naposled '+ago(lastVisit(c.id)):'zatím bez návštěvy'}</div></div><button class="btn sm" data-act="remind" data-id="${c.id}">Připomenout</button></div>`).join(''):'<p class="empty">Teď nikoho připomínat nemusíte.</p>'}</section>
   </div>`;
 }
 
 function vKlienti(){
-  const list=(client.q||'').trim()?findClients(client.q):S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+  const due=S.clients.filter(overdue).sort((a,b)=>lastVisit(a.id)-lastVisit(b.id)),fDue=client.f==='due';
+  let list=(client.q||'').trim()?findClients(client.q):S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name,'cs'));
+  if(fDue)list=(client.q||'').trim()?list.filter(overdue):due;
   return `<div class="row between"><h1>Klienti</h1><button class="btn pri" data-act="newClient">+ Přidat klienta</button></div>
   <label>Hledat<input id="q" type="search" placeholder="Jméno nebo telefon" value="${esc(client.q||'')}" autocomplete="off"></label>
-  <section class="card">${list.length?list.map(c=>`<button class="item" data-act="openClient" data-id="${c.id}"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${lastVisit(c.id)?'naposled '+ago(lastVisit(c.id)):'zatím bez návštěvy'}${nextVisit(c.id)?' · další '+fday(nextVisit(c.id)):''}</div></div>${overdue(c)?'<span class="tag">Připomenout</span>':''}</button>`).join(''):'<p class="empty">Nikdo neodpovídá hledání.</p>'}</section>`;
+  <div class="row" role="group" aria-label="Filtr klientů"><button class="chip" aria-pressed="${!fDue}" data-act="cf" data-id="all">Všichni (${S.clients.length})</button><button class="chip" aria-pressed="${fDue}" data-act="cf" data-id="due">Čeká na připomenutí (${due.length})</button></div>
+  ${fDue?`<p class="mut small" style="margin:0">Poslední návštěva víc než ${S.salon.weeks} týdnů zpátky a žádný další termín ani žádost o termín. Nejdéle čekající jsou nahoře.</p>`:''}
+  <section class="card">${fDue&&list.length?list.map(c=>`<div class="item"><button data-act="openClient" data-id="${c.id}" style="all:unset;cursor:pointer;flex:1"><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">naposled ${fday(lastVisit(c.id))} (${ago(lastVisit(c.id))})${c.consent?'':' · bez souhlasu s připomínkami'}</div></button><button class="btn sm" data-act="remind" data-id="${c.id}">Připomenout</button></div>`).join(''):list.length?list.map(c=>`<button class="item" data-act="openClient" data-id="${c.id}"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${lastVisit(c.id)?'naposled '+ago(lastVisit(c.id)):'zatím bez návštěvy'}${nextVisit(c.id)?' · další '+fday(nextVisit(c.id)):''}</div></div>${overdue(c)?'<span class="tag">Připomenout</span>':''}</button>`).join(''):(fDue&&!(client.q||'').trim()?'<p class="empty">Teď nikoho připomínat nemusíte.</p>':'<p class="empty">Nikdo neodpovídá hledání.</p>')}</section>`;
 }
 function vKlient(){return vKlienti()}
 function clientBox(c){
@@ -496,6 +501,7 @@ document.addEventListener('click',async e=>{
     case 'newAp':modal(apForm({clientId:id||undefined,serviceId:S.services[0]?.id}));break;
     case 'openAp':modal(apDetail(ap));break;
     case 'editAp':modal(apForm(ap));break;
+    case 'cf':client.f=id;go('klienti');break;
     case 'openClient':modal(clientBox(cById(id)));break;
     case 'newClient':modal(clientForm({consent:false}));break;
     case 'editClient':modal(clientForm(cById(id)));break;
