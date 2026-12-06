@@ -29,11 +29,11 @@ drop policy if exists "salon photos insert" on storage.objects;
 drop policy if exists "salon photos update" on storage.objects;
 drop policy if exists "salon photos delete" on storage.objects;
 create policy "salon photos insert" on storage.objects for insert to authenticated
-  with check (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(name))[1] and s.owner = auth.uid()));
+  with check (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(objects.name))[1] and s.owner = auth.uid()));
 create policy "salon photos update" on storage.objects for update to authenticated
-  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(name))[1] and s.owner = auth.uid()));
+  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(objects.name))[1] and s.owner = auth.uid()));
 create policy "salon photos delete" on storage.objects for delete to authenticated
-  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(name))[1] and s.owner = auth.uid()));
+  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(objects.name))[1] and s.owner = auth.uid()));
 drop policy if exists "salon photos select" on storage.objects;
 create policy "salon photos select" on storage.objects for select to authenticated
-  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(name))[1] and s.owner = auth.uid()));
+  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(objects.name))[1] and s.owner = auth.uid()));
