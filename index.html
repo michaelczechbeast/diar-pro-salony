@@ -153,6 +153,21 @@ function nextVisit(cid){const now=new Date();let best=null;for(const a of live()
 function ago(d){if(!d)return 'zatím bez návštěvy';const days=Math.floor((new Date()-d)/864e5);if(days<1)return 'dnes';if(days<7)return 'před '+days+(days===1?' dnem':' dny');const w=Math.floor(days/7);return 'před '+w+(w===1?' týdnem':' týdny')}
 function overdue(c){const l=lastVisit(c.id);if(!l||nextVisit(c.id))return false;if(c.reminded&&(new Date()-new Date(c.reminded))<14*864e5)return false;return (new Date()-l)/864e5>=S.salon.weeks*7}
 function overlaps(a,ignoreId){const s=parse(a.start).getTime(),e=s+a.dur*6e4;return live().some(b=>b.id!==ignoreId&&(()=>{const bs=parse(b.start).getTime(),be=bs+b.dur*6e4;return s<be&&bs<e})())}
+// Upozornění, když termín padne na jiný termín, pauzu, nepřítomnost nebo mimo otevírací dobu
+function clashes(start,dur,ignoreId){
+  const d=parse(start),k=dkey(d),m0=toMin(start.slice(11,16)),m1=m0+dur,out=[],hm=(a,b)=>fromMin(a)+'–'+fromMin(b);
+  const sMs=d.getTime(),eMs=sMs+dur*6e4;
+  for(const b of live()){if(b.id===ignoreId)continue;const bs=parse(b.start).getTime(),be=bs+b.dur*6e4;if(sMs<be&&bs<eMs){const c=cById(b.clientId);out.push('V tu dobu už má termín '+(c?c.name:'jiný klient')+' ('+b.start.slice(11,16)+').')}}
+  const allDay=S.exc.find(x=>x.date===k&&x.type==='block'&&x.all);
+  if(allDay)out.push('Tento den máte naplánovanou nepřítomnost'+(allDay.label?' ('+allDay.label+')':'')+'.');
+  else{
+    const w=windows(d);
+    for(const b of blocks(d))if(m0<b.to&&b.from<m1)out.push((b.kind==='break'?'V tu dobu máte naplánovanou pauzu: ':'V tu dobu máte naplánovanou nepřítomnost: ')+b.label+' '+hm(b.from,b.to)+'.');
+    if(!w.length)out.push('Tento den máte zavřeno.');
+    else if(!w.some(([a,b])=>m0>=a&&m1<=b))out.push('Termín je mimo otevírací dobu ('+w.map(([a,b])=>hm(a,b)).join(', ')+').');
+  }
+  return out;
+}
 function windows(d){
   const k=dkey(d),w=[],o=S.salon.open[d.getDay()];
   if(o)w.push([toMin(o[0]),toMin(o[1])]);
@@ -555,13 +570,13 @@ function endDrag(){
   if(!moved){render();return}
   hideLive(d);d.el.classList.add('drag');
   pendingMove={a:d.a,start:ns,dur:d.dur};
-  const c=cById(d.a.clientId)||{name:'?'},o=parse(d.a.start),om=toMin(d.a.start.slice(11,16)),clash=overlaps({start:ns,dur:d.dur},d.a.id);
+  const c=cById(d.a.clientId)||{name:'?'},o=parse(d.a.start),om=toMin(d.a.start.slice(11,16)),clash=clashes(ns,d.dur,d.a.id);
   const line=(dt,m,du)=>fday(dt)+', '+fromMin(m)+'–'+fromMin(m+du)+' ('+fdur(du)+')';
   modal(`<h2>${d.mode==='size'?'Změnit délku termínu?':'Přesunout termín?'}</h2><div style="font-weight:600">${esc(c.name)}</div>
   <div><span class="mut small">Původně</span><div style="text-decoration:line-through" class="mut">${line(o,om,d.a.dur)}</div></div>
   <div><span class="mut small">Nově</span><div style="font-size:20px;font-weight:700">${line(parse(ns),d.min,d.dur)}</div></div>
-  ${clash?'<p class="note">Pozor, v tu dobu už je jiný termín.</p>':''}
-  <div class="row"><button class="btn pri" data-act="mvOk">Potvrdit změnu</button><button class="btn" data-act="mvNo">Vrátit zpět</button></div>`);
+  ${clash.length?`<div class="note" role="alert"><b>Pozor!</b>${clash.map(t=>`<div>${esc(t)}</div>`).join('')}</div>`:''}
+  <div class="row"><button class="btn pri" data-act="mvOk">${clash.length?'Přesto potvrdit':'Potvrdit změnu'}</button><button class="btn" data-act="mvNo">Vrátit zpět</button></div>`);
 }
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 document.addEventListener('submit',e=>{
@@ -574,7 +589,8 @@ document.addEventListener('submit',e=>{
     const v=vById(g('svc'));if(!v){const er=document.getElementById('apErr');er.style.display='block';er.textContent='Nejdřív přidejte službu v záložce Služby.';return}
     const data={clientId:cid,serviceId:v.id,start:g('date')+'T'+g('time'),dur:+g('dur')||v.dur,note:g('note')};
     const old=S.appts.find(a=>a.id===f.dataset.id);
-    if(overlaps(data,old?.id)&&!f.dataset.force){f.dataset.force=1;const er=document.getElementById('apErr');er.style.display='block';er.textContent='Pozor, v tu dobu už je jiný termín. Klepněte znovu na Uložit, pokud ho chcete zapsat i tak.';return}
+    const cl=clashes(data.start,data.dur,old?.id),fk=data.start+'|'+data.dur;
+    if(cl.length&&f.dataset.force!==fk){f.dataset.force=fk;const er=document.getElementById('apErr');er.style.display='block';er.textContent='Pozor! '+cl.join(' ')+' Klepněte znovu na Uložit, pokud ho chcete zapsat i tak.';return}
     if(old)Object.assign(old,data);else S.appts.push({id:uid(),status:'ok',...data});
     save();close();weekStart=sow(parse(data.start));toast='Termín uložen.';render();
   }
