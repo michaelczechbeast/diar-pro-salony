@@ -82,6 +82,7 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 .live{position:absolute;left:-6px;right:-6px;top:-50px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:700;line-height:1.3;padding:4px 6px;border-radius:8px;text-align:center;white-space:pre-line;pointer-events:none;z-index:6}
 .ap.top .live{top:auto;bottom:-50px}
 .ap.drag,.ap.hold{overflow:visible}
+#edgeHint{position:fixed;top:50%;z-index:50;display:none;background:var(--acc);color:#fff;font-weight:700;padding:12px 16px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.25);pointer-events:none;animation:eh .75s linear}#edgeHint.on{display:block}#edgeHint.r{right:12px}#edgeHint.l{left:12px}@keyframes eh{from{opacity:.4}to{opacity:1}}
 .off{position:absolute;left:0;right:0;background:var(--soft);pointer-events:none;z-index:0}
 .blk{position:absolute;left:3px;right:3px;border-radius:8px;padding:4px 7px;font-size:12px;text-align:left;color:var(--mut);border:1px solid var(--line);background:repeating-linear-gradient(135deg,var(--soft) 0 6px,var(--card) 6px 12px);overflow:hidden;z-index:1}
 .sug{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -554,6 +555,34 @@ function showLive(d){
   d.el.classList.toggle('top',d.min-R0<54);
   l.textContent=fromMin(d.min)+'–'+fromMin(d.min+d.dur)+'\n'+fdur(d.dur);
 }
+// Přetažení za okraj týdne: po chvilce u okraje se kalendář přepne na další / předchozí týden
+function edgeHint(dir){
+  let h=document.getElementById('edgeHint');
+  if(!h){h=document.createElement('div');h.id='edgeHint';document.body.appendChild(h)}
+  if(!dir){h.className='';return}
+  h.textContent=dir>0?'Další týden ›':'‹ Předchozí týden';h.className='on '+(dir>0?'r':'l');
+}
+function edgeCheck(e){
+  const sec=document.querySelector('.week')?.closest('.scroll'),cols=[...document.querySelectorAll('.week .col')];if(!sec||!cols.length)return;
+  const r=sec.getBoundingClientRect(),L=Math.max(r.left,cols[0].getBoundingClientRect().left),R=Math.min(r.right,cols[cols.length-1].getBoundingClientRect().right);
+  let dir=e.clientX>R-26?1:e.clientX<L+8?-1:0;
+  if(dir>0&&sec.scrollLeft+sec.clientWidth<sec.scrollWidth-2){sec.scrollLeft+=14;dir=0}
+  if(dir<0&&sec.scrollLeft>0){sec.scrollLeft-=14;dir=0}
+  if(dir===drag.edge)return;
+  clearTimeout(drag.et);drag.edge=dir;edgeHint(dir);
+  if(dir)drag.et=setTimeout(()=>flipWeek(dir),drag.flipped?1100:750);
+}
+function flipWeek(dir){
+  if(!drag||!drag.on)return;
+  const el=drag.el,sec0=document.querySelector('.week')?.closest('.scroll'),sl=sec0?sec0.scrollLeft:0;
+  weekStart=addDays(weekStart||sow(new Date()),dir*7);render();
+  document.querySelectorAll('.ap').forEach(x=>{if(x.dataset.id===drag.a.id&&x!==el)x.remove()});
+  const nd=dkey(addDays(parse(drag.day+'T12:00'),dir*7)),col=document.querySelector(`.week .col[data-day="${nd}"]`);
+  const sec=document.querySelector('.week')?.closest('.scroll');if(sec)sec.scrollLeft=dir>0?sec.scrollWidth:0;
+  if(col){col.appendChild(el);drag.day=nd}
+  el.classList.add('drag');showLive(drag);
+  drag.flipped=1;drag.edge=0;edgeHint(0);navigator.vibrate&&navigator.vibrate(15);
+}
 function hideLive(d){for(const id of ['tmS','tmE']){const x=document.getElementById(id);if(x)x.style.display='none'}d.el.querySelector('.live')?.remove();d.el.classList.remove('hold','top')}
 document.addEventListener('pointerdown',e=>{
   const el=e.target.closest('.ap');if(!el||e.button>0)return;
@@ -570,6 +599,7 @@ document.addEventListener('pointermove',e=>{
     const top=el.getBoundingClientRect().top,d=Math.max(step,Math.round((e.clientY-top)/step)*step);
     drag.dur=Math.min(d,R1-drag.min);el.style.height=(drag.dur-2)+'px';
   }else{
+    edgeCheck(e);
     const col=document.elementsFromPoint(e.clientX,e.clientY).find(n=>n.classList&&n.classList.contains('col'));if(!col)return;
     if(el.parentElement!==col)col.appendChild(el);
     const y=e.clientY-col.getBoundingClientRect().top-drag.off;
@@ -579,7 +609,7 @@ document.addEventListener('pointermove',e=>{
   showLive(drag);
 },{passive:false});
 function endDrag(){
-  if(!drag)return;clearTimeout(drag.t);const d=drag;drag=null;if(!d.on){hideLive(d);return}
+  if(!drag)return;clearTimeout(drag.t);clearTimeout(drag.et);edgeHint(0);const d=drag;drag=null;if(!d.on){hideLive(d);return}
   suppress=true;setTimeout(()=>suppress=false,0);
   const ns=d.day+'T'+fromMin(d.min),moved=ns!==d.a.start||d.dur!==d.a.dur;
   if(!moved){render();return}
