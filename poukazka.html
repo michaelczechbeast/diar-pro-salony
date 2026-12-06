@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dárková poukázka</title>
+<link rel="icon" href="/icon.svg">
+<meta name="theme-color" content="#2F5D50">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<script src="/vendor/supabase-2.119.2.js"></script>
+<style>
+:root{--bg:#F6F4EF;--card:#fff;--ink:#1E1E1C;--mut:#5E5B55;--line:#E2DDD3;--acc:#2F5D50;--soft:#E3EEE9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:28px 16px 60px;display:flex;flex-direction:column;gap:16px}
+.mut{color:var(--mut)}.small{font-size:14px}
+.note{background:#FBEBC8;color:#6E4300;padding:10px 14px;border-radius:12px;margin:0}
+.ok{background:var(--soft);color:var(--acc);padding:10px 14px;border-radius:12px;margin:0;font-weight:600}
+.v{background:var(--card);border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.vt{background:var(--acc);color:#fff;padding:26px 26px 22px}
+.vt .k{letter-spacing:.18em;text-transform:uppercase;font-size:13px;opacity:.85;font-weight:600}
+.vt h1{margin:6px 0 0;font-size:30px;line-height:1.15}
+.vb{padding:24px 26px;display:flex;flex-direction:column;gap:14px}
+.what{font-size:22px;font-weight:700;margin:0}
+.msg{font-style:italic;font-size:19px;margin:0;white-space:pre-line}
+.code{border:2px dashed var(--acc);border-radius:14px;padding:14px;text-align:center}
+.code b{display:block;font-size:30px;letter-spacing:.12em;color:var(--acc)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.btn{min-height:52px;padding:8px 18px;border-radius:14px;border:0;background:var(--acc);color:#fff;font-weight:700;font-size:17px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;cursor:pointer;font-family:inherit}
+.btn.out{background:#fff;color:var(--acc);border:1px solid var(--line)}
+.used{position:relative}.used::after{content:'UPLATNĚNO';position:absolute;top:40%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);font-size:46px;font-weight:700;color:rgba(163,54,43,.55);border:5px solid rgba(163,54,43,.55);padding:4px 18px;border-radius:12px}
+@media print{body{background:#fff}.np{display:none!important}.v{box-shadow:none;border:1px solid #ccc}.vt{-webkit-print-color-adjust:exact;print-color-adjust:exact}main{padding:0}}
+</style>
+</head>
+<body>
+<main id="app"><p class="mut">Načítám poukázku…</p></main>
+<script>
+{
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kc=n=>new Intl.NumberFormat('cs-CZ').format(n)+' Kč';
+const fd=d=>{const [y,m,x]=String(d).slice(0,10).split('-');return +x+'. '+(+m)+'. '+y};
+const app=document.getElementById('app');
+const fail=t=>{app.innerHTML=`<p class="note">${t}</p>`};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function show(v,fresh){
+  document.title='Dárková poukázka – '+v.salon;
+  const used=v.status==='redeemed',bad=v.status==='cancelled',old=!used&&!bad&&String(v.valid_until)<new Date().toISOString().slice(0,10);
+  app.innerHTML=`${fresh?'<p class="ok np">Zaplaceno, děkujeme! Tady je vaše poukázka. Uložte si tuto stránku, nebo ji vytiskněte.</p>':''}
+  ${bad?'<p class="note">Tahle poukázka byla zrušena.</p>':old?'<p class="note">Platnost poukázky už skončila.</p>':''}
+  <article class="v ${used?'used':''}"><div class="vt"><div class="k">Dárková poukázka</div><h1>${esc(v.salon)}</h1></div>
+  <div class="vb">${v.recipient?`<div class="mut">Pro: <b style="color:var(--ink)">${esc(v.recipient)}</b></div>`:''}
+  <p class="what">${esc(v.title)}</p>
+  ${v.message?`<p class="msg">„${esc(v.message)}“</p>`:''}
+  <div class="code"><span class="mut small">Kód poukázky</span><b>${esc(v.code)}</b></div>
+  <div class="mut small">Platí do ${fd(v.valid_until)}. Při objednání nebo v salonu nahlaste kód poukázky.</div></div></article>
+  <div class="row np"><button class="btn" onclick="print()">Vytisknout / uložit PDF</button>${navigator.share?'<button class="btn out" id="sh">Poslat dál</button>':''}<a class="btn out" href="/s/${encodeURIComponent(v.slug)}">Objednat termín</a></div>`;
+  const sh=document.getElementById('sh');if(sh)sh.onclick=()=>navigator.share({title:'Dárková poukázka – '+v.salon,url:location.href}).catch(()=>{});
+}
+(async()=>{
+  const q=new URLSearchParams(location.search);let t=q.get('t');const sid=q.get('session_id'),s=q.get('s');let fresh=false;
+  if(!t&&sid&&s){
+    for(let i=0;i<8;i++){
+      let j={};try{const r=await fetch('/api/voucher-confirm?session_id='+encodeURIComponent(sid)+'&s='+encodeURIComponent(s),{cache:'no-store'});j=await r.json().catch(()=>({}))}catch(_){}
+      if(j.token){t=j.token;fresh=true;history.replaceState(null,'','/poukazka?t='+encodeURIComponent(t));break}
+      if(!j.pending&&i>1)break;
+      app.innerHTML='<p class="mut">Ověřujeme platbu…</p>';await sleep(2000);
+    }
+    if(!t)return fail('Platbu se zatím nepodařilo ověřit. Pokud byly peníze strženy, poukázka se vystaví automaticky. Ozvěte se prosím salonu.');
+  }
+  if(!/^[0-9a-f-]{36}$/i.test(t||''))return fail('Odkaz na poukázku není úplný.');
+  let cfg=null;try{cfg=await (await fetch('/api/config',{cache:'no-store'})).json()}catch(_){}
+  if(!cfg||!cfg.url)return fail('Poukázku teď nejde načíst. Zkuste to prosím za chvíli.');
+  const sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false}});
+  const {data,error}=await sb.rpc('public_voucher',{p_token:t});
+  if(error)return fail('Poukázku teď nejde načíst. Zkuste to prosím za chvíli.');
+  if(!data)return fail('Poukázka nebyla nalezena.');
+  show(data,fresh);
+})();
+}
+</script>
+</body>
+</html>

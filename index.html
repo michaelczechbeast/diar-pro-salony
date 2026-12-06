@@ -176,14 +176,14 @@ function freeSlots(date,dur){
   return [...out].sort((a,b)=>a-b).map(fromMin);
 }
 
-const TABS=[['dnes','Dnes'],['klienti','Klienti'],['kalendar','Kalendář'],['sluzby','Služby'],['stranka','Moje stránka'],['nastaveni','Nastavení']];
+const TABS=[['dnes','Dnes'],['klienti','Klienti'],['kalendar','Kalendář'],['sluzby','Služby'],['stranka','Moje stránka'],['poukazky','Poukázky'],['nastaveni','Nastavení']];
 function go(v,s){view=v;sel=s??null;render();window.scrollTo(0,0)}
 
 function render(){
   document.getElementById('brand').textContent=S.salon.name;
   const navV=view==='klient'?'klienti':view;
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-go="${k}" ${navV===k?'aria-current="page"':''}>${l}</button>`).join('');
-  const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,stranka:vStranka,nastaveni:vNastaveni}[view]||vDnes;
+  const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,stranka:vStranka,poukazky:vPoukazky,nastaveni:vNastaveni}[view]||vDnes;
   document.getElementById('app').innerHTML=(toast?`<p class="note" role="status">${esc(toast)}</p>`:'')+V();
   toast='';
   updateBell();
@@ -292,6 +292,56 @@ function vNastaveni(){
 }
 
 const MAXPH=10;
+/* ===== Poukázky ===== */
+let VOU={list:[],pay:null,st:null,loaded:false,loading:false,q:'',busy:false};
+async function loadVou(){
+  if(VOU.loading)return;VOU.loading=true;
+  try{const [v,p]=await Promise.all([sb.from('vouchers').select('*').order('created_at',{ascending:false}).limit(300),sb.from('salon_pay').select('*').maybeSingle()]);
+    if(!v.error)VOU.list=v.data||[];if(!p.error)VOU.pay=p.data||null;VOU.loaded=true}catch(e){console.error(e)}
+  VOU.loading=false;
+}
+async function apiAuth(path,method='GET'){
+  const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch(path,{method,headers:{Authorization:'Bearer '+(session?session.access_token:'')},cache:'no-store'});
+  let j={};try{j=await r.json()}catch(_){}
+  if(!r.ok)throw Object.assign(new Error(j.error||'HTTP '+r.status),{code:j.error});return j;
+}
+async function payStatus(){try{VOU.st=await apiAuth('/api/stripe-status');await loadVou()}catch(e){VOU.st={err:true}}if(view==='poukazky')render()}
+function vsSet(){return S.salon.vouchers||(S.salon.vouchers={on:false,services:true,amounts:[500,1000,2000],custom:true,months:12})}
+function vPoukazky(){
+  if(!VOU.loaded){loadVou().then(()=>{if(view==='poukazky')render()});if(!VOU.st)payStatus()}
+  const vs=vsSet(),st=VOU.st||{},on=!!(VOU.pay&&VOU.pay.charges_enabled)||!!st.charges_enabled,conn=!!(VOU.pay&&VOU.pay.stripe_account)||!!st.connected;
+  const q=norm(VOU.q),list=VOU.list.filter(v=>!q||norm(v.code+' '+v.recipient+' '+v.buyer_name+' '+v.title).includes(q));
+  const fdate=d=>{const x=new Date(d);return x.getDate()+'. '+(x.getMonth()+1)+'. '+x.getFullYear()};
+  const today=dkey(new Date());
+  const tag=v=>v.status==='redeemed'?'<span class="tag" style="background:var(--soft);color:var(--mut)">Uplatněná</span>':v.status==='cancelled'?'<span class="tag" style="background:var(--soft);color:var(--red)">Zrušená</span>':v.valid_until<today?'<span class="tag" style="background:var(--soft);color:var(--red)">Propadlá</span>':'<span class="tag" style="background:var(--okBg);color:var(--acc)">Platná</span>';
+  return `<h1>Dárkové poukázky</h1><div class="grid2">
+  <section class="card"><h2>Platby kartou</h2>
+  ${st.configured===false?'<p class="note" style="margin:0">Platby kartou zatím nejsou na portálu zapnuté. Ozveme se, jakmile budou.</p>':
+   on?'<p style="margin:0"><b style="color:var(--acc)">✓ Platby kartou jsou aktivní.</b> Peníze za poukázky chodí přímo na váš účet ve Stripe.</p>':
+   conn?'<p style="margin:0">Stripe ještě ověřuje vaše údaje, nebo nejsou kompletní.</p><button class="btn pri" data-act="payConnect">Dokončit nastavení plateb</button><button class="btn sm" data-act="payCheck">Zkontrolovat znovu</button>':
+   '<p style="margin:0">Aby klienti mohli poukázky platit kartou, připojte si účet Stripe. Peníze půjdou přímo vám.</p><p class="mut small" style="margin:0">Zabere to asi 10 minut. Budete potřebovat IČO, číslo účtu a doklad totožnosti.</p><button class="btn pri" data-act="payConnect">Připojit platby kartou</button>'}
+  </section>
+  <form class="card" id="fVou"><h2>Co nabízet</h2>
+  <label class="chk"><input type="checkbox" name="on" ${vs.on?'checked':''}>Prodávat poukázky na mé stránce</label>
+  <label class="chk"><input type="checkbox" name="services" ${vs.services?'checked':''}>Poukázky na služby (cena podle služby)</label>
+  <label>Poukázky na částku (Kč, oddělte čárkou)<input name="amounts" value="${esc((vs.amounts||[]).join(', '))}" placeholder="500, 1000, 2000"></label>
+  <label class="chk"><input type="checkbox" name="custom" ${vs.custom?'checked':''}>Kupující může zadat vlastní částku (200–20 000 Kč)</label>
+  <label>Platnost<select name="months">${[6,12,24].map(n=>`<option value="${n}" ${(+vs.months||12)===n?'selected':''}>${n} měsíců</option>`).join('')}</select></label>
+  ${vs.on&&!on?'<p class="note" style="margin:0">Na stránce se poukázky ukážou, až budou platby kartou aktivní.</p>':''}
+  <button class="btn pri">Uložit</button></form></div>
+  <section class="card"><div class="row between"><h2>Prodané poukázky (${VOU.list.length})</h2><input id="vq" placeholder="Hledat kód nebo jméno" value="${esc(VOU.q)}" style="max-width:260px"></div>
+  ${list.map(v=>`<div class="item"><div><div style="font-weight:700;letter-spacing:.04em">${esc(v.code)} ${tag(v)}</div><div>${esc(v.title)}${v.kind==='service'?' · '+kc(v.amount):''}</div>
+   <div class="mut small">${v.recipient?'Pro: '+esc(v.recipient)+' · ':''}Koupil(a): ${esc(v.buyer_name)}${v.buyer_email?' ('+esc(v.buyer_email)+')':''} · ${fdate(v.created_at)} · platí do ${fdate(v.valid_until)}${v.redeemed_at?' · uplatněno '+fdate(v.redeemed_at):''}</div></div>
+   ${v.status==='paid'?`<button class="btn sm pri" data-act="vouUse" data-id="${v.id}">Uplatnit</button>`:v.status==='redeemed'?`<button class="btn sm" data-act="vouUndo" data-id="${v.id}">Vrátit</button>`:''}</div>`).join('')||`<p class="empty">${VOU.loaded?(q?'Nic nenalezeno.':'Zatím žádné prodané poukázky.'):'Načítám…'}</p>`}
+  </section>`;
+}
+async function vouSet(id,status){
+  const v=VOU.list.find(x=>x.id===id);if(!v)return;const patch={status,redeemed_at:status==='redeemed'?new Date().toISOString():null};
+  const {error}=await sb.from('vouchers').update(patch).eq('id',id);
+  if(error){toast='Nepodařilo se uložit. Zkuste to znovu.'}else{Object.assign(v,patch);toast=status==='redeemed'?'Poukázka '+v.code+' je uplatněná.':'Poukázka '+v.code+' je zase platná.'}
+  render();
+}
 function web(){return S.salon.web||(S.salon.web={})}
 function vStranka(){
   const w=web(),ph=w.photos||[],u=publicUrl();
@@ -413,6 +463,11 @@ document.addEventListener('click',async e=>{
   switch(act){
     case 'close':close();break;
     case 'bell':document.getElementById('live').hidden=true;modal(bellPanel());S.salon.seenAt=Date.now();save();updateBell();break;
+    case 'payConnect':{if(VOU.busy)break;VOU.busy=true;b.disabled=true;b.textContent='Otevírám Stripe…';
+      try{const j=await apiAuth('/api/stripe-connect','POST');location.href=j.url}catch(e){VOU.busy=false;toast=e.code==='NOT_CONFIGURED'?'Platby kartou zatím nejsou na portálu zapnuté.':'Stripe se nepodařilo otevřít. Zkuste to prosím znovu.';render()}break}
+    case 'payCheck':b.textContent='Kontroluji…';await payStatus();break;
+    case 'vouUse':{const v=VOU.list.find(x=>x.id===id);if(v&&v.valid_until<dkey(new Date())&&!confirm('Poukázka už propadla. Přesto uplatnit?'))break;await vouSet(id,'redeemed');break}
+    case 'vouUndo':await vouSet(id,'paid');break;
     case 'phMain':{const w=web(),i=+id,[x]=w.photos.splice(i,1);w.photos.unshift(x);save();render();break}
     case 'phDel':{if(!confirm('Smazat tuhle fotku?'))break;const w=web(),[x]=w.photos.splice(+id,1);save();render();if(x&&x.path)sb.storage.from('salon-photos').remove([x.path]).catch(()=>{});break}
     case 'liveX':document.getElementById('live').hidden=true;break;
@@ -453,6 +508,7 @@ document.getElementById('modal').addEventListener('click',e=>{if(e.target.id==='
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 document.addEventListener('input',e=>{
   if(e.target.id==='q'){client.q=e.target.value;const p=e.target.selectionStart;render();const q=document.getElementById('q');q.focus();q.setSelectionRange(p,p)}
+  if(e.target.id==='vq'){VOU.q=e.target.value;const p=e.target.selectionStart;render();const q=document.getElementById('vq');q.focus();q.setSelectionRange(p,p)}
   if(e.target.id==='cq')document.getElementById('csug').innerHTML=sugHtml(e.target.value);
 });
 document.addEventListener('change',e=>{if(e.target.id==='phIn'&&e.target.files.length){addPhotos(e.target.files);return}if(e.target.name==='svc'&&e.target.form?.id==='fAp'){const v=vById(e.target.value);if(v)e.target.form.dur.value=v.dur}});
@@ -532,6 +588,11 @@ document.addEventListener('submit',e=>{
     const v=vById(f.dataset.id);if(v)Object.assign(v,data);else S.services.push({id:uid(),...data});
     save();close();render();
   }
+  if(f.id==='fVou'){
+    const vs=vsSet();vs.on=!!F.get('on');vs.services=!!F.get('services');vs.custom=!!F.get('custom');vs.months=+g('months')||12;
+    vs.amounts=[...new Set(g('amounts').split(/[,;]+/).map(x=>Math.round(+x.replace(/[^\d]/g,''))).filter(n=>n>=100&&n<=50000))].sort((a,b)=>a-b).slice(0,8);
+    save();toast='Nastavení poukázek uloženo.';render();
+  }
   if(f.id==='fWeb'){
     const w=web();w.about=g('about').slice(0,600);w.address=g('address');w.phone=g('phone');
     for(const k of ['instagram','facebook','tiktok','website'])w[k]=socialUrl(k,g(k));
@@ -600,7 +661,7 @@ function build(rows){
 async function refresh(){
   if(!salonRow||saving||dirty||drag||pendingMove||document.getElementById('modal').classList.contains('on'))return;
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
-  try{await fetchAnns();const rows=await fetchRows();const now={};for(const r of rows)now[r.id]=stable(r.data);
+  try{await fetchAnns();await loadVou();const rows=await fetchRows();const now={};for(const r of rows)now[r.id]=stable(r.data);
     if(stable(now)!==stable(snap)&&!dirty&&!saving){build(rows);render()}else updateBell()}catch(e){console.error(e)}
 }
 /* ===== Upozornění: zvoneček, živé hlášení ===== */
@@ -608,7 +669,8 @@ let anns=[],rowTime={},rtWait=null;
 async function fetchAnns(){try{const {data,error}=await sb.from('announcements').select('id,title,body,created_at').order('created_at',{ascending:false}).limit(30);if(!error)anns=data||[]}catch(_){}}
 function notifItems(){
   const reqs=S.appts.filter(a=>a.status==='pending').map(a=>({t:rowTime[a.id]||0,type:'req',a}));
-  return reqs.concat(anns.map(x=>({t:Date.parse(x.created_at)||0,type:'ann',x}))).sort((p,q)=>q.t-p.t);
+  const vou=VOU.list.filter(v=>Date.now()-Date.parse(v.created_at)<30*864e5).map(v=>({t:Date.parse(v.created_at)||0,type:'vou',v}));
+  return reqs.concat(vou).concat(anns.map(x=>({t:Date.parse(x.created_at)||0,type:'ann',x}))).sort((p,q)=>q.t-p.t);
 }
 function updateBell(){
   const b=document.getElementById('bell'),n=document.getElementById('bellN');if(!b)return;
@@ -626,6 +688,7 @@ function bellPanel(){
     if(i.type==='req'){const a=i.a,c=cById(a.clientId)||{name:'?'},v=vById(a.serviceId)||{name:''},d=parse(a.start);
       return `<div class="nitem"><div class="row between"><b>Žádost o termín</b>${nw}</div><div>${esc(c.name)} · ${fday(d)} v ${tkey(d)} · ${esc(v.name)}</div>${a.note?`<div class="mut small">„${esc(a.note)}“</div>`:''}<div class="mut small">Přišlo ${fwhen(i.t)}</div>
       <div class="row"><button class="btn pri sm" data-act="ok" data-id="${a.id}">Potvrdit</button><button class="btn sm" data-act="no" data-id="${a.id}">Odmítnout</button><button class="btn sm" data-act="showAp" data-id="${a.id}">V kalendáři</button></div></div>`}
+    if(i.type==='vou'){const v=i.v;return `<div class="nitem"><div class="row between"><b>Prodaná poukázka</b>${nw}</div><div>${esc(v.title)} · kód ${esc(v.code)}</div><div class="mut small">${esc(v.buyer_name)}${v.recipient?' pro '+esc(v.recipient):''} · ${fwhen(i.t)}</div><div class="row"><button class="btn sm" data-go="poukazky">Poukázky</button></div></div>`}
     const x=i.x;return `<div class="nitem"><div class="row between"><b>${esc(x.title)}</b>${nw}</div>${x.body?`<div style="white-space:pre-line">${esc(x.body)}</div>`:''}<div class="mut small">Od správce portálu · ${fwhen(i.t)}</div></div>`}).join(''):'<p class="empty">Zatím žádná upozornění. Nové žádosti od klientů a zprávy od nás se objeví tady.</p>'}</div>`;
 }
 function beep(){try{const C=new (window.AudioContext||window.webkitAudioContext)();[880,1175].forEach((f,i)=>{const o=C.createOscillator(),g=C.createGain();o.frequency.value=f;o.connect(g);g.connect(C.destination);const t=C.currentTime+i*0.18;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);o.start(t);o.stop(t+0.17)})}catch(_){}}
@@ -701,6 +764,8 @@ async function openSalon(){
   if(!data){authView='setup';renderAuth();return}
   salonRow=data;document.getElementById('app').innerHTML='<p class="mut">Načítám diář…</p>';
   try{await fetchAnns();build(await fetchRows())}catch(e){document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst data. Zkontrolujte internet a obnovte stránku.</p>';return}
+  const sp=new URLSearchParams(location.search).get('stripe');if(sp){history.replaceState(null,'',location.pathname);view='poukazky';payStatus()}
+  loadVou().then(updateBell);
   render();setSync('ok');startRealtime();
   if(!openSalon.poll){openSalon.poll=setInterval(refresh,45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()})}
 }

@@ -74,6 +74,28 @@ facebook:'<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8a0 0 0 0 
 tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.8 2.5 4.6 5 4.8"/>',
 website:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/>'};
 const ico=(k)=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+let vo={};
+const vouOn=()=>!!(P&&P.pay&&P.vouchers&&P.vouchers.on&&((P.vouchers.services&&P.services.length)||(P.vouchers.amounts||[]).length||P.vouchers.custom));
+function vouSection(){
+  if(!vouOn())return '';
+  const V=P.vouchers,items=[];
+  if(V.services)for(const x of P.services)items.push({k:'s:'+x.id,label:x.name,price:x.price});
+  for(const a of V.amounts||[])items.push({k:'a:'+a,label:'Poukázka na '+kc(a),price:a,noPrice:1});
+  const cur=items.find(i=>i.k===vo.k),custom=vo.k==='custom',amt=cur?cur.price:custom?(+vo.custom||0):0;
+  return `<h2 id="vou" style="font-size:24px;margin-top:8px;scroll-margin-top:16px">Dárková poukázka</h2>
+  ${vo.msg?`<p class="note" role="alert">${esc(vo.msg)}</p>`:''}
+  <section class="card"><h2>Vyberte poukázku</h2><div class="chips col">
+  ${items.map(i=>`<button class="chip" aria-pressed="${vo.k===i.k}" data-act="vk" data-id="${esc(i.k)}">${esc(i.label)}${i.noPrice?'':` <span style="font-weight:400">· ${kc(i.price)}</span>`}</button>`).join('')}
+  ${V.custom?`<button class="chip" aria-pressed="${custom}" data-act="vk" data-id="custom">Vlastní částka</button>`:''}</div>
+  ${custom?`<label>Částka v Kč (200–20 000)<input id="vcust" type="number" min="200" max="20000" step="100" value="${esc(vo.custom||'')}" inputmode="numeric"></label>`:''}</section>
+  ${cur||custom?`<form class="card" id="fv"><h2>Údaje na poukázku</h2>
+  <label>Pro koho (nepovinné)<input name="recipient" maxlength="80" placeholder="Např. Pro mamku" value="${esc(vo.recipient||'')}"></label>
+  <label>Věnování (nepovinné)<textarea name="message" maxlength="200" placeholder="Např. Všechno nejlepší k narozeninám!">${esc(vo.message||'')}</textarea></label>
+  <label>Vaše jméno<input name="buyer_name" required maxlength="80" autocomplete="name" value="${esc(vo.buyer_name||'')}"></label>
+  <label>Váš e-mail<input name="buyer_email" type="email" required maxlength="120" autocomplete="email" value="${esc(vo.buyer_email||'')}"></label>
+  <button class="btn" ${custom&&!(amt>=200&&amt<=20000)?'disabled':''}>Zaplatit kartou${amt?' '+kc(amt):''}</button>
+  <span class="mut small">Platba proběhne bezpečně přes Stripe a peníze dostane přímo ${esc(P.name)}. Poukázku hned po zaplacení zobrazíme, můžete ji vytisknout nebo poslat dál. Platí ${+V.months||12} měsíců.</span></form>`:''}`;
+}
 let lbI=0;
 const lbList=()=>((P&&P.web&&P.web.photos)||[]).map(x=>okUrl(x&&x.url)).filter(Boolean);
 function lbShow(i){const L=lbList();if(!L.length)return;lbI=(i+L.length)%L.length;const l=document.getElementById('lb');l.querySelector('img').src=L[lbI];l.querySelector('.lbc').textContent=(lbI+1)+' / '+L.length;l.querySelectorAll('.lbn').forEach(b=>b.hidden=L.length<2);
@@ -87,7 +109,7 @@ function siteTop(){
   return `${ph[0]?`<button data-act="lb" data-id="0" style="padding:0;border:0;background:none;display:block" aria-label="Prohlédnout fotky"><img class="cover" src="${esc(ph[0])}" alt="${esc(P.name)}"></button>`:''}
   <section class="card"><div><h1>${esc(P.name)}</h1></div>
   ${w.about?`<p class="about">${esc(w.about)}</p>`:''}
-  <div class="acts"><a class="btn" href="#book">Objednat se online</a>${tel?`<a class="btn out" href="tel:${esc(tel)}">Zavolat</a>`:''}</div>
+  <div class="acts"><a class="btn" href="#book">Objednat se online</a>${vouOn()?'<a class="btn out" href="#vou">Dárková poukázka</a>':''}${tel?`<a class="btn out" href="tel:${esc(tel)}">Zavolat</a>`:''}</div>
   ${w.address||tel?`<div class="info">${w.address?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.address)}" target="_blank" rel="noopener">${ico('pin')}${esc(w.address)}</a>`:''}${tel?`<a href="tel:${esc(tel)}">${ico('phone')}${esc(w.phone)}</a>`:''}</div>`:''}
   ${soc.length?`<div class="soc">${soc.map(([k,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${names[k]}" title="${names[k]}">${ico(k)}</a>`).join('')}</div>`:''}</section>
   ${ph.length>1?`<section class="card"><h2>Fotky</h2><div class="gal">${ph.map((u,i)=>`<button data-act="lb" data-id="${i}" aria-label="Zvětšit fotku ${i+1}"><img src="${esc(u)}" alt="Fotka ${i+1}" loading="lazy"></button>`).join('')}</div></section>`:''}
@@ -137,7 +159,8 @@ function render(){
   <label>E-mail (nepovinné)<input name="email" type="email" maxlength="120" autocomplete="email"></label>
   <label>Poznámka pro salon (nepovinné)<textarea name="note" maxlength="500" placeholder="Např. přidat masku na suchou pleť"></textarea></label>
   <label class="chk"><input type="checkbox" name="consent">Souhlasím, že mi salon může poslat připomínku další návštěvy (SMS nebo e-mail). Odhlásit se můžu kdykoli.</label>
-  <button class="btn">Odeslat žádost</button><span class="mut small">Salon vám termín potvrdí. Vaše údaje použije jen salon ${esc(P.name)} pro objednání a připomínky.</span></form>`:''}`;
+  <button class="btn">Odeslat žádost</button><span class="mut small">Salon vám termín potvrdí. Vaše údaje použije jen salon ${esc(P.name)} pro objednání a připomínky.</span></form>`:''}
+  ${vouSection()}`;
 }
 async function loadBusy(){
   const t=new Date();const {data,error}=await sb.rpc('public_busy',{p_slug:slug,p_from:dkey(t),p_to:dkey(addDays(t,DAYS_AHEAD))});
@@ -150,6 +173,7 @@ document.addEventListener('click',e=>{
   if(a==='time')st.time=id;
   if(a==='moreDays')showDays+=10;
   if(a==='again'){st={};loadBusy().catch(()=>{})}
+  if(a==='vk'){vo.k=id;vo.msg='';render();document.getElementById(id==='custom'?'vcust':'fv')?.scrollIntoView({behavior:'smooth',block:'center'});if(id==='custom')document.getElementById('vcust')?.focus();return}
   if(a==='lb'){lbShow(+id);document.getElementById('lb').classList.add('on');return}
   if(a==='lbPrev'){lbShow(lbI-1);return}
   if(a==='lbNext'){lbShow(lbI+1);return}
@@ -163,7 +187,18 @@ document.addEventListener('keydown',e=>{const l=document.getElementById('lb');if
 {let x0=null,y0=0;const l=document.getElementById('lb');
 l.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
 l.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))lbShow(lbI+(dx<0?1:-1))},{passive:true})}
+document.addEventListener('input',e=>{
+  if(e.target.id==='vcust'){vo.custom=e.target.value;const b=document.querySelector('#fv .btn');if(b){const n=+vo.custom||0;b.disabled=!(n>=200&&n<=20000);b.textContent='Zaplatit kartou'+(n?' '+kc(n):'')}}
+  const f=e.target.form;if(f&&f.id==='fv')vo[e.target.name]=e.target.value;
+});
 document.addEventListener('submit',async e=>{
+  if(e.target.id==='fv'){e.preventDefault();const F=new FormData(e.target),g=k=>(F.get(k)||'').toString().trim(),btn=e.target.querySelector('.btn');
+    btn.disabled=true;btn.textContent='Přesměrovávám na platbu…';
+    const k=vo.k||'',body={slug,buyer_name:g('buyer_name'),buyer_email:g('buyer_email'),recipient:g('recipient'),message:g('message')};
+    if(k.startsWith('s:')){body.kind='service';body.service_id=k.slice(2)}else{body.kind='amount';body.amount=k==='custom'?+vo.custom:+k.slice(2)}
+    let j={};try{const r=await fetch('/api/voucher-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});j=await r.json().catch(()=>({}));if(r.ok&&j.url){location.href=j.url;return}}catch(_){}
+    vo.msg={BAD_EMAIL:'Zkontrolujte prosím e-mail.',BAD_NAME:'Vyplňte prosím své jméno.',AMOUNT:'Tuhle částku nejde objednat. Zkuste jinou.',NO_PAY:'Salon teď platby kartou nepřijímá.'}[j.error]||'Platbu se nepodařilo připravit. Zkuste to prosím znovu.';
+    render();document.getElementById('vou')?.scrollIntoView();return}
   e.preventDefault();const f=e.target,F=new FormData(f),g=k=>(F.get(k)||'').toString().trim(),btn=f.querySelector('.btn');
   btn.disabled=true;btn.textContent='Odesílám…';
   const {error}=await sb.rpc('request_booking',{p_slug:slug,p_service:st.svc,p_start:st.day+'T'+st.time,p_name:g('name'),p_phone:g('phone'),p_email:g('email'),p_note:g('note'),p_consent:!!F.get('consent')});
@@ -181,6 +216,8 @@ document.addEventListener('submit',async e=>{
     if(P){P.open=P.open||{};P.breaks=P.breaks||[];P.exc=P.exc||[];P.services=P.services||[];document.title=P.name+' – objednání online';await loadBusy()}
   }catch(e){console.error(e);document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst volné termíny. Zkuste to prosím za chvíli.</p>';return}
   render();
+  const qp=new URLSearchParams(location.search);if(qp.get('poukazka')==='zruseno'&&vouOn()){vo.msg='Platba byla zrušena. Poukázku můžete objednat znovu.';render();document.getElementById('vou')?.scrollIntoView()}
+  else if(location.hash==='#vou'||location.hash==='#book')document.getElementById(location.hash.slice(1))?.scrollIntoView();
 })();
 }
 </script>
