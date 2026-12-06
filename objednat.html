@@ -45,12 +45,12 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 @media(min-width:600px){.gal button{flex-basis:31%}}
 .hrs{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}.hrs dt{font-weight:600}.hrs dd{margin:0}.hrs .now{color:var(--acc)}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}#lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px}
-#lb button{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#000;font-size:22px}
+#lb button{position:absolute;width:52px;height:52px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#000;font-size:22px;line-height:1}#lb .lbx{top:14px;right:14px}#lb .lbn{top:50%;transform:translateY(-50%);font-size:34px;padding-bottom:4px}#lb .lbp{left:12px}#lb .lbnx{right:12px}#lb .lbc{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);color:#fff;font-weight:600;background:rgba(0,0,0,.45);padding:4px 12px;border-radius:999px}#lb img{touch-action:pan-y;user-select:none}
 </style>
 </head>
 <body>
 <main id="app"><p class="mut">Načítám…</p></main>
-<div id="lb" role="dialog" aria-label="Fotka"><img alt=""><button data-act="lbX" aria-label="Zavřít">✕</button></div>
+<div id="lb" role="dialog" aria-label="Fotky"><img alt=""><button class="lbx" data-act="lbX" aria-label="Zavřít">✕</button><button class="lbn lbp" data-act="lbPrev" aria-label="Předchozí fotka">‹</button><button class="lbn lbnx" data-act="lbNext" aria-label="Další fotka">›</button><span class="lbc"></span></div>
 <script>
 {
 const DAYS=['Ne','Po','Út','St','Čt','Pá','So'];
@@ -74,19 +74,23 @@ facebook:'<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8a0 0 0 0 
 tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.8 2.5 4.6 5 4.8"/>',
 website:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/>'};
 const ico=(k)=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+let lbI=0;
+const lbList=()=>((P&&P.web&&P.web.photos)||[]).map(x=>okUrl(x&&x.url)).filter(Boolean);
+function lbShow(i){const L=lbList();if(!L.length)return;lbI=(i+L.length)%L.length;const l=document.getElementById('lb');l.querySelector('img').src=L[lbI];l.querySelector('.lbc').textContent=(lbI+1)+' / '+L.length;l.querySelectorAll('.lbn').forEach(b=>b.hidden=L.length<2);
+  [lbI+1,lbI-1].forEach(j=>{const im=new Image();im.src=L[(j+L.length)%L.length]})}
 const DAYSL=['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'];
 function siteTop(){
   const w=P.web||{},ph=(w.photos||[]).map(x=>okUrl(x&&x.url)).filter(Boolean),tel=(w.phone||'').replace(/[^\d+]/g,'');
   const soc=['instagram','facebook','tiktok','website'].map(k=>[k,okUrl(w[k])]).filter(x=>x[1]);
   const names={instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',website:'Web'};
   const today=new Date().getDay(),hrs=[1,2,3,4,5,6,0].map(d=>{const o=P.open[d];return `<dt class="${d===today?'now':''}">${DAYSL[d]}</dt><dd class="${d===today?'now':''}">${o?o[0]+' – '+o[1]:'zavřeno'}</dd>`}).join('');
-  return `${ph[0]?`<img class="cover" src="${esc(ph[0])}" alt="${esc(P.name)}">`:''}
+  return `${ph[0]?`<button data-act="lb" data-id="0" style="padding:0;border:0;background:none;display:block" aria-label="Prohlédnout fotky"><img class="cover" src="${esc(ph[0])}" alt="${esc(P.name)}"></button>`:''}
   <section class="card"><div><h1>${esc(P.name)}</h1></div>
   ${w.about?`<p class="about">${esc(w.about)}</p>`:''}
   <div class="acts"><a class="btn" href="#book">Objednat se online</a>${tel?`<a class="btn out" href="tel:${esc(tel)}">Zavolat</a>`:''}</div>
   ${w.address||tel?`<div class="info">${w.address?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.address)}" target="_blank" rel="noopener">${ico('pin')}${esc(w.address)}</a>`:''}${tel?`<a href="tel:${esc(tel)}">${ico('phone')}${esc(w.phone)}</a>`:''}</div>`:''}
   ${soc.length?`<div class="soc">${soc.map(([k,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${names[k]}" title="${names[k]}">${ico(k)}</a>`).join('')}</div>`:''}</section>
-  ${ph.length>1?`<section class="card"><h2>Fotky</h2><div class="gal">${ph.map((u,i)=>`<button data-act="lb" data-id="${esc(u)}" aria-label="Zvětšit fotku ${i+1}"><img src="${esc(u)}" alt="Fotka ${i+1}" loading="lazy"></button>`).join('')}</div></section>`:''}
+  ${ph.length>1?`<section class="card"><h2>Fotky</h2><div class="gal">${ph.map((u,i)=>`<button data-act="lb" data-id="${i}" aria-label="Zvětšit fotku ${i+1}"><img src="${esc(u)}" alt="Fotka ${i+1}" loading="lazy"></button>`).join('')}</div></section>`:''}
   <section class="card"><h2>Otevírací doba</h2><dl class="hrs">${hrs}</dl></section>`;
 }
 let sb,slug,P,busy=[],st={},showDays=10,msg='';
@@ -146,14 +150,19 @@ document.addEventListener('click',e=>{
   if(a==='time')st.time=id;
   if(a==='moreDays')showDays+=10;
   if(a==='again'){st={};loadBusy().catch(()=>{})}
-  if(a==='lb'){const l=document.getElementById('lb');l.querySelector('img').src=id;l.classList.add('on');return}
+  if(a==='lb'){lbShow(+id);document.getElementById('lb').classList.add('on');return}
+  if(a==='lbPrev'){lbShow(lbI-1);return}
+  if(a==='lbNext'){lbShow(lbI+1);return}
   if(a==='lbX'){document.getElementById('lb').classList.remove('on');return}
   render();
   if(a==='day')document.getElementById('times')?.scrollIntoView({behavior:'smooth',block:'start'});
   if(a==='time')document.querySelector('#f input')?.focus();
 });
 document.getElementById('lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.classList.remove('on')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('lb').classList.remove('on')});
+document.addEventListener('keydown',e=>{const l=document.getElementById('lb');if(!l.classList.contains('on'))return;if(e.key==='Escape')l.classList.remove('on');if(e.key==='ArrowLeft')lbShow(lbI-1);if(e.key==='ArrowRight')lbShow(lbI+1)});
+{let x0=null,y0=0;const l=document.getElementById('lb');
+l.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+l.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))lbShow(lbI+(dx<0?1:-1))},{passive:true})}
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,F=new FormData(f),g=k=>(F.get(k)||'').toString().trim(),btn=f.querySelector('.btn');
   btn.disabled=true;btn.textContent='Odesílám…';
