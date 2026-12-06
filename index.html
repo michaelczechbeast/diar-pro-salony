@@ -106,11 +106,12 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}a.btn.pri{color:var(--accInk)}
 @media(max-width:600px){h1{font-size:26px}nav button{padding:0 11px;font-size:14px}}
 @media(prefers-reduced-motion:no-preference){#modal.on .card{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
+.loader{display:flex;justify-content:center;align-items:center;min-height:50vh}.loader span{width:44px;height:44px;border-radius:50%;border:4px solid #E3EEE9;border-top-color:#2F5D50;animation:spin .8s linear infinite}.loader.sm{min-height:80px}.loader.sm span{width:28px;height:28px;border-width:3px}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.loader span{animation-duration:2.4s}}
 </style>
 </head>
 <body>
 <header><div class="top"><div class="row" style="gap:12px;flex:1 1 auto;flex-wrap:nowrap"><span class="brand" id="brand">Diář</span><span id="sync" class="small mut" role="status"></span><button id="bell" class="bell" style="margin-left:auto" data-act="bell" aria-label="Upozornění" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button></div><nav id="nav"></nav></div></header>
-<main id="app"><p class="mut">Načítám diář…</p></main>
+<main id="app"><div class="loader" role="status" aria-label="Načítám"><span></span></div></main>
 <div id="live" role="status" aria-live="polite" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="card" id="mbox"></div></div>
 <script>
@@ -362,7 +363,7 @@ function vPoukazky(){
   <section class="card"><div class="row between"><h2>Prodané poukázky (${VOU.list.length})</h2><input id="vq" placeholder="Hledat kód nebo jméno" value="${esc(VOU.q)}" style="max-width:260px"></div>
   ${list.map(v=>`<div class="item"><div><div style="font-weight:700;letter-spacing:.04em">${esc(v.code)} ${tag(v)}</div><div>${esc(v.title)}${v.kind==='service'?' · '+kc(v.amount):''}</div>
    <div class="mut small">${v.recipient?'Pro: '+esc(v.recipient)+' · ':''}Koupil(a): ${esc(v.buyer_name)}${v.buyer_email?' ('+esc(v.buyer_email)+')':''} · ${fdate(v.created_at)} · platí do ${fdate(v.valid_until)}${v.redeemed_at?' · uplatněno '+fdate(v.redeemed_at):''}</div></div>
-   ${v.status==='paid'?`<button class="btn sm pri" data-act="vouUse" data-id="${v.id}">Uplatnit</button>`:v.status==='redeemed'?`<button class="btn sm" data-act="vouUndo" data-id="${v.id}">Vrátit</button>`:''}</div>`).join('')||`<p class="empty">${VOU.loaded?(q?'Nic nenalezeno.':'Zatím žádné prodané poukázky.'):'Načítám…'}</p>`}
+   ${v.status==='paid'?`<button class="btn sm pri" data-act="vouUse" data-id="${v.id}">Uplatnit</button>`:v.status==='redeemed'?`<button class="btn sm" data-act="vouUndo" data-id="${v.id}">Vrátit</button>`:''}</div>`).join('')||(VOU.loaded?`<p class="empty">${q?'Nic nenalezeno.':'Zatím žádné prodané poukázky.'}</p>`:'<div class="loader sm" role="status" aria-label="Načítám"><span></span></div>')}
   </section>`;
 }
 async function vouSet(id,status){
@@ -823,7 +824,7 @@ async function openSalon(){
   const {data,error}=await sb.from('salons').select('*').maybeSingle();
   if(error){authMsg='Nepodařilo se načíst salon: '+error.message;authView='login';renderAuth();return}
   if(!data){authView='setup';renderAuth();return}
-  salonRow=data;document.getElementById('app').innerHTML='<p class="mut">Načítám diář…</p>';
+  salonRow=data;document.getElementById('app').innerHTML='<div class="loader" role="status" aria-label="Načítám"><span></span></div>';
   try{await fetchAnns();build(await fetchRows())}catch(e){document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst data. Zkontrolujte internet a obnovte stránku.</p>';return}
   const sp=new URLSearchParams(location.search).get('stripe');if(sp){history.replaceState(null,'',location.pathname);view='poukazky';payStatus()}
   loadVou().then(updateBell);
