@@ -46,6 +46,7 @@ h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:20px;margin:0}
 .btn.dash{border:2px dashed var(--line);background:transparent;color:var(--acc)}
 .btn.red{color:var(--red)}
 .btn.sm{min-height:40px;font-size:15px;padding:6px 12px}
+.hubs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.hub{display:flex;flex-direction:row;gap:14px;align-items:center;justify-content:flex-start;text-align:left;cursor:pointer;font:inherit;color:inherit;min-height:84px}.hub:hover{border-color:var(--acc)}.hub b{display:block;font-size:19px}.hubi{font-size:26px;width:48px;height:48px;border-radius:14px;background:var(--soft);display:grid;place-items:center;flex:none}
 .phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.ph{display:flex;flex-direction:column;gap:6px;position:relative}.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--soft)}.phmain{position:absolute;top:6px;left:6px}.ph .btn{min-height:36px;font-size:14px;padding:4px 10px}
 .item{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
 .item:first-of-type{border-top:0}
@@ -191,12 +192,12 @@ function freeSlots(date,dur){
   return [...out].sort((a,b)=>a-b).map(fromMin);
 }
 
-const TABS=[['dnes','Dnes'],['klienti','Klienti'],['kalendar','Kalendář'],['sluzby','Služby'],['stranka','Moje stránka'],['poukazky','Poukázky'],['nastaveni','Nastavení']];
+const TABS=[['dnes','Dnes'],['klienti','Klienti'],['kalendar','Kalendář'],['nastaveni','Nastavení']];
 function go(v,s){view=v;sel=s??null;render();window.scrollTo(0,0)}
 
 function render(){
   document.getElementById('brand').textContent=S.salon.name;
-  const navV=view==='klient'?'klienti':view;
+  const navV=view==='klient'?'klienti':['sluzby','stranka','poukazky'].includes(view)?'nastaveni':view;
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-go="${k}" ${navV===k?'aria-current="page"':''}>${l}</button>`).join('');
   const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,stranka:vStranka,poukazky:vPoukazky,nastaveni:vNastaveni}[view]||vDnes;
   document.getElementById('app').innerHTML=(toast?`<p class="note" role="status">${esc(toast)}</p>`:'')+V();
@@ -283,14 +284,21 @@ function vKalendar(){
 }
 
 function vSluzby(){
-  return `<div class="row between"><h1>Moje služby</h1><button class="btn pri" data-act="newSvc">+ Přidat službu</button></div>
+  return `<button class="btn sm" data-go="nastaveni" style="align-self:flex-start">← Nastavení</button>
+  <div class="row between"><h1>Moje služby</h1><button class="btn pri" data-act="newSvc">+ Přidat službu</button></div>
   <p class="mut" style="margin:0">Klepnutím na službu změníte název, délku, cenu nebo popis.</p>
   <section class="card">${S.services.length?S.services.map(v=>`<button class="item" data-act="editSvc" data-id="${v.id}"><div><div style="font-weight:600">${esc(v.name)}</div><div class="mut small">${fdur(v.dur)} · ${kc(v.price)}</div>${v.desc?`<div class="mut small" style="margin-top:2px">${esc(v.desc)}</div>`:''}</div><span class="btn sm" style="display:inline-flex;align-items:center">Upravit</span></button>`).join(''):'<p class="empty">Zatím žádné služby. Přidejte první.</p>'}</section>`;
 }
 
 function vNastaveni(){
   const o=S.salon.open,opt=v=>[...Array(29)].map((_,i)=>{const t=fromMin(360+i*30);return `<option ${t===v?'selected':''}>${t}</option>`}).join('');
-  return `<h1>Nastavení</h1><div class="grid2">
+  const nv=VOU.list.filter(v=>v.status==='paid').length;
+  const tile=(go,ic,t,d)=>`<button class="card hub" data-go="${go}"><span class="hubi" aria-hidden="true">${ic}</span><span><b>${t}</b><span class="mut small">${d}</span></span></button>`;
+  return `<h1>Nastavení</h1>
+  <div class="hubs">${tile('sluzby','✂︎','Služby',S.services.length+' '+(S.services.length===1?'služba':S.services.length>=2&&S.services.length<=4?'služby':'služeb')+' · ceny, délky, popisy')}
+  ${tile('stranka','🌐','Moje stránka','Odkaz pro klienty, fotky, kontakty')}
+  ${tile('poukazky','🎁','Poukázky',nv?nv+' platných · prodej a uplatnění':'Dárkové poukázky a platby kartou')}</div>
+  <div class="grid2">
   <form class="card" id="fSalon"><h2>Salon</h2><label>Název salonu<input name="name" value="${esc(S.salon.name)}" required></label>
   <label>Připomenout po kolika týdnech<input name="weeks" type="number" min="1" max="52" value="${S.salon.weeks}"></label>
   <label>Délka kroku v kalendáři<select name="slot">${[15,30,60].map(n=>`<option value="${n}" ${S.salon.slot===n?'selected':''}>${n} min</option>`).join('')}</select></label>
@@ -306,8 +314,7 @@ function vNastaveni(){
   <h2>Nepřítomnost a výjimečně otevřeno</h2><p class="mut small" style="margin:0">Dovolená, lékař, nebo naopak sobota, kdy výjimečně otevřete.</p>
   ${S.exc.filter(x=>x.date>=dkey(new Date())).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<button class="item" data-act="openExc" data-id="${x.id}"><div><div style="font-weight:600">${fday(parse(x.date))} · ${x.all?'celý den':x.from+'–'+x.to}</div><div class="mut small">${x.type==='open'?'Výjimečně otevřeno':'Nepřítomnost'}${x.label?' · '+esc(x.label):''}</div></div></button>`).join('')||'<p class="empty">Nic naplánováno.</p>'}
   <button class="btn" data-act="newExc">+ Nastavit nepřítomnost</button></section>
-  <section class="card"><h2>Odkaz pro klienty</h2><p class="mut small" style="margin:0">Odkaz, fotky a kontakty najdete v záložce Moje stránka.</p><button class="btn" data-go="stranka">Otevřít Moje stránka</button>
-  <h2>Účet</h2><div class="mut small">Přihlášený účet: ${esc(userEmail)}</div>
+  <section class="card"><h2>Účet</h2><div class="mut small">Přihlášený účet: ${esc(userEmail)}</div>
   <div class="row"><button class="btn" data-act="copyBk">Zkopírovat zálohu dat</button><button class="btn red" data-act="logout">Odhlásit se</button></div></section></div>`;
 }
 
@@ -335,7 +342,8 @@ function vPoukazky(){
   const fdate=d=>{const x=new Date(d);return x.getDate()+'. '+(x.getMonth()+1)+'. '+x.getFullYear()};
   const today=dkey(new Date());
   const tag=v=>v.status==='redeemed'?'<span class="tag" style="background:var(--soft);color:var(--mut)">Uplatněná</span>':v.status==='cancelled'?'<span class="tag" style="background:var(--soft);color:var(--red)">Zrušená</span>':v.valid_until<today?'<span class="tag" style="background:var(--soft);color:var(--red)">Propadlá</span>':'<span class="tag" style="background:var(--okBg);color:var(--acc)">Platná</span>';
-  return `<h1>Dárkové poukázky</h1><div class="grid2">
+  return `<button class="btn sm" data-go="nastaveni" style="align-self:flex-start">← Nastavení</button>
+  <h1>Dárkové poukázky</h1><div class="grid2">
   <section class="card"><h2>Platby kartou</h2>
   ${st.configured===false?'<p class="note" style="margin:0">Platby kartou zatím nejsou na portálu zapnuté. Ozveme se, jakmile budou.</p>':
    on?'<p style="margin:0"><b style="color:var(--acc)">✓ Platby kartou jsou aktivní.</b> Peníze za poukázky chodí přímo na váš účet ve Stripe.</p>':
@@ -366,7 +374,8 @@ function web(){return S.salon.web||(S.salon.web={})}
 function vStranka(){
   const w=web(),ph=w.photos||[],u=publicUrl();
   const f=(n,l,ph_,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(w[n]||'')}" placeholder="${ph_}" maxlength="200"></label>`;
-  return `<div class="row between"><h1>Moje stránka</h1><a class="btn pri" href="${esc(u)}" target="_blank" rel="noopener">Zobrazit stránku</a></div>
+  return `<button class="btn sm" data-go="nastaveni" style="align-self:flex-start">← Nastavení</button>
+  <div class="row between"><h1>Moje stránka</h1><a class="btn pri" href="${esc(u)}" target="_blank" rel="noopener">Zobrazit stránku</a></div>
   <p class="mut" style="margin:-8px 0 0">Vaše vlastní stránka salonu s objednáním. Nemusíte mít web ani doménu, stačí sdílet odkaz.</p>
   <div class="grid2">
   <section class="card"><h2>Odkaz na stránku</h2>
