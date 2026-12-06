@@ -58,3 +58,18 @@ Supabase → **Table Editor → salons** → u salonu `active` = `false`. Objedn
 ## Zprávy od správce (zvoneček)
 Supabase → **Table Editor → announcements → Insert row**: vyplňte `title` (nadpis) a `body` (text).
 `salon_id` nechte prázdné = zpráva pro všechny salony, nebo vyberte jeden salon. Salony ji uvidí hned ve zvonečku.
+
+## Dárkové poukázky a platby kartou (Stripe Connect)
+
+Každý salon si připojí vlastní Stripe účet, peníze jdou přímo jemu.
+
+Proměnné prostředí ve Vercelu (jen na serveru, nikdy s předponou NEXT_PUBLIC_):
+- `STRIPE_SECRET_KEY`: tajný klíč platformy (nejdřív `sk_test_…`, potom `sk_live_…`)
+- `STRIPE_WEBHOOK_SECRET`: `whsec_…` z webhooku níže
+- `SUPABASE_SERVICE_ROLE_KEY` (nebo `SUPABASE_SECRET_KEY`): obvykle už doplnila integrace Supabase
+
+Ve Stripe: zapnout Connect, pak Developers → Webhooks → Add endpoint, „Events on Connected accounts“,
+URL `https://<váš-web>/api/stripe-webhook`, události `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `account.updated`.
+
+Databáze: `supabase/005_poukazky.sql`.
