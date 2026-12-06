@@ -17,7 +17,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Inter,system-ui,sans-serif}
 button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-main{max-width:560px;margin:0 auto;padding:28px 16px 60px;display:flex;flex-direction:column;gap:16px}
+main{max-width:640px;margin:0 auto;padding:28px 16px 60px;display:flex;flex-direction:column;gap:16px}
 h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:19px;margin:0}
 .mut{color:var(--mut)}.small{font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -34,10 +34,23 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 .btn:disabled{opacity:.6}
 .note{background:var(--wBg);color:var(--wInk);padding:10px 14px;border-radius:12px;font-size:15px;margin:0}
 .more{background:none;border:1px dashed var(--line);border-radius:12px;min-height:48px;padding:8px 14px;color:var(--acc);font-weight:600}
+.cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:18px;display:block;background:var(--line)}
+.about{margin:0;white-space:pre-line}
+.info{display:flex;flex-direction:column;gap:8px}.info a,.info span{display:flex;gap:10px;align-items:center;color:var(--ink);text-decoration:none}.info a{color:var(--acc);font-weight:600}
+.ico{width:22px;height:22px;flex:none}
+.soc{display:flex;gap:10px;flex-wrap:wrap}.soc a{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);background:var(--card)}
+.acts{display:flex;gap:10px;flex-wrap:wrap}.acts>*{flex:1 1 160px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.btn.out{background:var(--card);color:var(--acc);border:1px solid var(--line)}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.gal button{flex:0 0 46%;padding:0;border:0;background:none;scroll-snap-align:start}.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
+@media(min-width:600px){.gal button{flex-basis:31%}}
+.hrs{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}.hrs dt{font-weight:600}.hrs dd{margin:0}.hrs .now{color:var(--acc)}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}#lb.on{display:flex}#lb img{max-width:100%;max-height:100%;border-radius:10px}
+#lb button{position:absolute;top:14px;right:14px;width:48px;height:48px;border-radius:50%;border:0;background:#fff;color:#000;font-size:22px}
 </style>
 </head>
 <body>
 <main id="app"><p class="mut">Načítám…</p></main>
+<div id="lb" role="dialog" aria-label="Fotka"><img alt=""><button data-act="lbX" aria-label="Zavřít">✕</button></div>
 <script>
 {
 const DAYS=['Ne','Po','Út','St','Čt','Pá','So'];
@@ -53,6 +66,29 @@ const kc=n=>new Intl.NumberFormat('cs-CZ').format(n)+' Kč';
 const fdur=m=>{const h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(h&&r?' ':'')+(r?r+' min':'')};
 const ERR={SLOT_TAKEN:'Tenhle čas si mezitím někdo zamluvil. Vyberte prosím jiný.',SERVICE_NOT_FOUND:'Tuhle službu už nejde objednat online.',BAD_TIME:'Tenhle čas už nejde vybrat. Zkuste jiný.',BAD_NAME:'Vyplňte prosím jméno a příjmení.',BAD_PHONE:'Zkontrolujte prosím telefonní číslo.',TOO_LONG:'Poznámka nebo e-mail jsou moc dlouhé.',TOO_MANY:'Žádostí je teď moc. Zkuste to prosím později, nebo salonu zavolejte.',SALON_NOT_FOUND:'Salon nebyl nalezen.'};
 const DAYS_AHEAD=60;
+const okUrl=u=>/^https?:\/\/[^\s"'<>]+$/i.test(u||'')?u:'';
+const I={pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+phone:'<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2"/>',
+instagram:'<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/>',
+facebook:'<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8a0 0 0 0 1 0 0z"/>',
+tiktok:'<path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.5 2.8 2.5 4.6 5 4.8"/>',
+website:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 3 2.5 15 0 18M12 3c-2.5 3-2.5 15 0 18"/>'};
+const ico=(k)=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+const DAYSL=['Neděle','Pondělí','Úterý','Středa','Čtvrtek','Pátek','Sobota'];
+function siteTop(){
+  const w=P.web||{},ph=(w.photos||[]).map(x=>okUrl(x&&x.url)).filter(Boolean),tel=(w.phone||'').replace(/[^\d+]/g,'');
+  const soc=['instagram','facebook','tiktok','website'].map(k=>[k,okUrl(w[k])]).filter(x=>x[1]);
+  const names={instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',website:'Web'};
+  const today=new Date().getDay(),hrs=[1,2,3,4,5,6,0].map(d=>{const o=P.open[d];return `<dt class="${d===today?'now':''}">${DAYSL[d]}</dt><dd class="${d===today?'now':''}">${o?o[0]+' – '+o[1]:'zavřeno'}</dd>`}).join('');
+  return `${ph[0]?`<img class="cover" src="${esc(ph[0])}" alt="${esc(P.name)}">`:''}
+  <section class="card"><div><h1>${esc(P.name)}</h1></div>
+  ${w.about?`<p class="about">${esc(w.about)}</p>`:''}
+  <div class="acts"><a class="btn" href="#book">Objednat se online</a>${tel?`<a class="btn out" href="tel:${esc(tel)}">Zavolat</a>`:''}</div>
+  ${w.address||tel?`<div class="info">${w.address?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.address)}" target="_blank" rel="noopener">${ico('pin')}${esc(w.address)}</a>`:''}${tel?`<a href="tel:${esc(tel)}">${ico('phone')}${esc(w.phone)}</a>`:''}</div>`:''}
+  ${soc.length?`<div class="soc">${soc.map(([k,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${names[k]}" title="${names[k]}">${ico(k)}</a>`).join('')}</div>`:''}</section>
+  ${ph.length>1?`<section class="card"><h2>Fotky</h2><div class="gal">${ph.map((u,i)=>`<button data-act="lb" data-id="${esc(u)}" aria-label="Zvětšit fotku ${i+1}"><img src="${esc(u)}" alt="Fotka ${i+1}" loading="lazy"></button>`).join('')}</div></section>`:''}
+  <section class="card"><h2>Otevírací doba</h2><dl class="hrs">${hrs}</dl></section>`;
+}
 let sb,slug,P,busy=[],st={},showDays=10,msg='';
 
 function windows(d){
@@ -85,9 +121,10 @@ function render(){
   const v=P.services.find(x=>x.id===st.svc),days=[];
   if(v){const t=new Date();t.setHours(0,0,0,0);for(let i=0;i<DAYS_AHEAD&&days.length<showDays;i++){const x=addDays(t,i);if(freeSlots(x,v.dur).length)days.push(x)}}
   const slots=v&&st.day?freeSlots(parse(st.day),v.dur):[];
-  app.innerHTML=`<div><span class="mut">Objednání termínu</span><h1>${esc(P.name)}</h1></div>
+  app.innerHTML=`${siteTop()}
+  <h2 id="book" style="font-size:24px;margin-top:8px;scroll-margin-top:16px">Objednat se online</h2>
   ${msg?`<p class="note" role="alert">${esc(msg)}</p>`:''}
-  <section class="card"><h2>Objednat se:</h2><div class="chips col">${P.services.map(x=>`<button class="chip" aria-pressed="${st.svc===x.id}" data-act="svc" data-id="${x.id}">${esc(x.name)} <span style="font-weight:400">· ${fdur(x.dur)} · ${kc(x.price)}</span>${x.desc?`<span style="display:block;font-weight:400;font-size:.9em;opacity:.75;margin-top:4px">${esc(x.desc)}</span>`:''}</button>`).join('')||'<p class="mut">Salon zatím nemá vypsané služby. Zavolejte prosím přímo do salonu.</p>'}</div></section>
+  <section class="card"><h2>Vyberte službu</h2><div class="chips col">${P.services.map(x=>`<button class="chip" aria-pressed="${st.svc===x.id}" data-act="svc" data-id="${x.id}">${esc(x.name)} <span style="font-weight:400">· ${fdur(x.dur)} · ${kc(x.price)}</span>${x.desc?`<span style="display:block;font-weight:400;font-size:.9em;opacity:.75;margin-top:4px">${esc(x.desc)}</span>`:''}</button>`).join('')||'<p class="mut">Salon zatím nemá vypsané služby. Zavolejte prosím přímo do salonu.</p>'}</div></section>
   ${v?`<section class="card"><h2>Který den?</h2>${days.length?`<div class="chips">${days.map(x=>`<button class="chip" aria-pressed="${st.day===dkey(x)}" data-act="day" data-id="${dkey(x)}">${fday(x)}</button>`).join('')}</div>${days.length>=showDays?'<button class="more" data-act="moreDays">Ukázat další dny</button>':''}`:'<p class="mut">V nejbližších týdnech už není volno. Zavolejte prosím do salonu.</p>'}
   ${st.day?`<h2 id="times">Volné časy</h2><div class="chips">${slots.map(t=>`<button class="chip" aria-pressed="${st.time===t}" data-act="time" data-id="${t}">${t}</button>`).join('')||'<span class="mut">Tento den už je plno, zkuste jiný.</span>'}</div>`:''}</section>`:''}
   ${st.time?`<form class="card" id="f"><h2>Vaše údaje</h2><p style="margin:0">${esc(v.name)}, <b>${fday(parse(st.day))} v ${st.time}</b></p>
@@ -109,10 +146,14 @@ document.addEventListener('click',e=>{
   if(a==='time')st.time=id;
   if(a==='moreDays')showDays+=10;
   if(a==='again'){st={};loadBusy().catch(()=>{})}
+  if(a==='lb'){const l=document.getElementById('lb');l.querySelector('img').src=id;l.classList.add('on');return}
+  if(a==='lbX'){document.getElementById('lb').classList.remove('on');return}
   render();
   if(a==='day')document.getElementById('times')?.scrollIntoView({behavior:'smooth',block:'start'});
   if(a==='time')document.querySelector('#f input')?.focus();
 });
+document.getElementById('lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.classList.remove('on')});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('lb').classList.remove('on')});
 document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target,F=new FormData(f),g=k=>(F.get(k)||'').toString().trim(),btn=f.querySelector('.btn');
   btn.disabled=true;btn.textContent='Odesílám…';
@@ -128,7 +169,7 @@ document.addEventListener('submit',async e=>{
   if(!cfg||!cfg.url){document.getElementById('app').innerHTML='<p class="note">Objednávání je dočasně nedostupné. Zavolejte prosím do salonu.</p>';return}
   sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false}});
   try{const {data,error}=await sb.rpc('public_salon',{p_slug:slug});if(error)throw error;P=data;
-    if(P){P.open=P.open||{};P.breaks=P.breaks||[];P.exc=P.exc||[];P.services=P.services||[];document.title='Objednání – '+P.name;await loadBusy()}
+    if(P){P.open=P.open||{};P.breaks=P.breaks||[];P.exc=P.exc||[];P.services=P.services||[];document.title=P.name+' – objednání online';await loadBusy()}
   }catch(e){console.error(e);document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst volné termíny. Zkuste to prosím za chvíli.</p>';return}
   render();
 })();

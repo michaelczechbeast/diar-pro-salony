@@ -46,6 +46,7 @@ h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:20px;margin:0}
 .btn.dash{border:2px dashed var(--line);background:transparent;color:var(--acc)}
 .btn.red{color:var(--red)}
 .btn.sm{min-height:40px;font-size:15px;padding:6px 12px}
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.ph{display:flex;flex-direction:column;gap:6px;position:relative}.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--soft)}.phmain{position:absolute;top:6px;left:6px}.ph .btn{min-height:36px;font-size:14px;padding:4px 10px}
 .item{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
 .item:first-of-type{border-top:0}
 button.item{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
@@ -175,14 +176,14 @@ function freeSlots(date,dur){
   return [...out].sort((a,b)=>a-b).map(fromMin);
 }
 
-const TABS=[['dnes','Dnes'],['klienti','Klienti'],['kalendar','Kalendář'],['sluzby','Služby'],['nastaveni','Nastavení']];
+const TABS=[['dnes','Dnes'],['klienti','Klienti'],['kalendar','Kalendář'],['sluzby','Služby'],['stranka','Moje stránka'],['nastaveni','Nastavení']];
 function go(v,s){view=v;sel=s??null;render();window.scrollTo(0,0)}
 
 function render(){
   document.getElementById('brand').textContent=S.salon.name;
   const navV=view==='klient'?'klienti':view;
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-go="${k}" ${navV===k?'aria-current="page"':''}>${l}</button>`).join('');
-  const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,nastaveni:vNastaveni}[view]||vDnes;
+  const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,stranka:vStranka,nastaveni:vNastaveni}[view]||vDnes;
   document.getElementById('app').innerHTML=(toast?`<p class="note" role="status">${esc(toast)}</p>`:'')+V();
   toast='';
   updateBell();
@@ -285,13 +286,55 @@ function vNastaveni(){
   <h2>Nepřítomnost a výjimečně otevřeno</h2><p class="mut small" style="margin:0">Dovolená, lékař, nebo naopak sobota, kdy výjimečně otevřete.</p>
   ${S.exc.filter(x=>x.date>=dkey(new Date())).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<button class="item" data-act="openExc" data-id="${x.id}"><div><div style="font-weight:600">${fday(parse(x.date))} · ${x.all?'celý den':x.from+'–'+x.to}</div><div class="mut small">${x.type==='open'?'Výjimečně otevřeno':'Nepřítomnost'}${x.label?' · '+esc(x.label):''}</div></div></button>`).join('')||'<p class="empty">Nic naplánováno.</p>'}
   <button class="btn" data-act="newExc">+ Nastavit nepřítomnost</button></section>
-  <section class="card"><h2>Odkaz pro klienty</h2><p class="mut small" style="margin:0">Tenhle odkaz dejte na Google, Instagram, web nebo QR kód. Klienti si přes něj pošlou žádost o termín.</p>
-  <div class="card" style="background:var(--soft);word-break:break-all;font-weight:600">${esc(publicUrl())}</div>
-  <div class="row"><button class="btn" data-act="copyTxt" data-txt="${esc(publicUrl())}">Zkopírovat odkaz</button><a class="btn" href="${esc(publicUrl())}" target="_blank" rel="noopener">Otevřít</a></div>
+  <section class="card"><h2>Odkaz pro klienty</h2><p class="mut small" style="margin:0">Odkaz, fotky a kontakty najdete v záložce Moje stránka.</p><button class="btn" data-go="stranka">Otevřít Moje stránka</button>
   <h2>Účet</h2><div class="mut small">Přihlášený účet: ${esc(userEmail)}</div>
   <div class="row"><button class="btn" data-act="copyBk">Zkopírovat zálohu dat</button><button class="btn red" data-act="logout">Odhlásit se</button></div></section></div>`;
 }
 
+const MAXPH=10;
+function web(){return S.salon.web||(S.salon.web={})}
+function vStranka(){
+  const w=web(),ph=w.photos||[],u=publicUrl();
+  const f=(n,l,ph_,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(w[n]||'')}" placeholder="${ph_}" maxlength="200"></label>`;
+  return `<div class="row between"><h1>Moje stránka</h1><a class="btn pri" href="${esc(u)}" target="_blank" rel="noopener">Zobrazit stránku</a></div>
+  <p class="mut" style="margin:-8px 0 0">Vaše vlastní stránka salonu s objednáním. Nemusíte mít web ani doménu, stačí sdílet odkaz.</p>
+  <div class="grid2">
+  <section class="card"><h2>Odkaz na stránku</h2>
+  <div class="card" style="background:var(--soft);word-break:break-all;font-weight:600">${esc(u)}</div>
+  <div class="row"><button class="btn" data-act="copyTxt" data-txt="${esc(u)}">Zkopírovat odkaz</button></div>
+  <p class="mut small" style="margin:0">Dejte ho do profilu na Instagramu a Facebooku, na Google nebo na vizitku.</p>
+  <h2>Fotky salonu</h2><p class="mut small" style="margin:0">Až ${MAXPH} fotek. První je hlavní, ukáže se nahoře.</p>
+  <div class="phgrid">${ph.map((x,i)=>`<div class="ph"><img src="${esc(x.url)}" alt="Fotka ${i+1}" loading="lazy">${i===0?'<span class="tag phmain">Hlavní</span>':''}<div class="row" style="gap:6px">${i>0?`<button class="btn sm" data-act="phMain" data-id="${i}">Jako hlavní</button>`:''}<button class="btn sm red" data-act="phDel" data-id="${i}">Smazat</button></div></div>`).join('')}</div>
+  ${ph.length<MAXPH?`<label class="btn dash" style="align-items:center;justify-content:center;cursor:pointer;flex-direction:row" id="phLbl"><input type="file" id="phIn" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0">+ Přidat fotky</label>`:''}
+  </section>
+  <form class="card" id="fWeb"><h2>O salonu</h2>
+  <label>Krátký popis<textarea name="about" maxlength="600" rows="4" placeholder="Např. Kosmetický salon v centru Domažlic. Čištění pleti, řasy, obočí.">${esc(w.about||'')}</textarea></label>
+  ${f('address','Adresa','Náměstí Míru 1, Domažlice')}
+  ${f('phone','Telefon','+420 777 123 456','tel')}
+  <h2>Sociální sítě</h2><p class="mut small" style="margin:0">Stačí vložit odkaz nebo jen jméno profilu.</p>
+  ${f('instagram','Instagram','instagram.com/vas.salon')}
+  ${f('facebook','Facebook','facebook.com/vassalon')}
+  ${f('tiktok','TikTok','tiktok.com/@vassalon')}
+  ${f('website','Jiný web (nepovinné)','www.vassalon.cz')}
+  <button class="btn pri">Uložit</button></form></div>`;
+}
+function socialUrl(kind,v){
+  v=(v||'').trim();if(!v)return '';
+  if(/^https?:\/\//i.test(v))return v;
+  if(/^(www\.|[a-z0-9-]+\.[a-z]{2,})/i.test(v)&&v.includes('.'))return 'https://'+v.replace(/^\/+/,'');
+  const h=v.replace(/^@/,'');
+  return {instagram:'https://instagram.com/',facebook:'https://facebook.com/',tiktok:'https://www.tiktok.com/@'}[kind]?({instagram:'https://instagram.com/',facebook:'https://facebook.com/',tiktok:'https://www.tiktok.com/@'}[kind]+h):'https://'+h;
+}
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(new Error('blob')),'image/jpeg',0.82)};img.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};img.src=u})}
+async function addPhotos(files){
+  const w=web();w.photos=w.photos||[];const free=MAXPH-w.photos.length,list=[...files].filter(f=>/^image\//.test(f.type)).slice(0,free);
+  if(!list.length)return;const lbl=document.getElementById('phLbl');if(lbl)lbl.lastChild.textContent=' Nahrávám fotky…';
+  let bad=0;
+  for(const f of list){try{const b=await shrink(f),path=salonRow.id+'/'+uid()+'.jpg';
+    const {error}=await sb.storage.from('salon-photos').upload(path,b,{contentType:'image/jpeg',cacheControl:'31536000'});if(error)throw error;
+    w.photos.push({path,url:sb.storage.from('salon-photos').getPublicUrl(path).data.publicUrl})}catch(e){console.error(e);bad++}}
+  save();toast=bad?'Některé fotky se nepodařilo nahrát. Zkuste je prosím znovu.':'Fotky přidány.';render();
+}
 function modal(html){const m=document.getElementById('modal');document.getElementById('mbox').innerHTML=html;m.classList.add('on');const f=m.querySelector('input,select,textarea,button');f&&f.focus()}
 function close(){document.getElementById('modal').classList.remove('on');if(pendingMove){pendingMove=null;render()}}
 
@@ -370,6 +413,8 @@ document.addEventListener('click',async e=>{
   switch(act){
     case 'close':close();break;
     case 'bell':document.getElementById('live').hidden=true;modal(bellPanel());S.salon.seenAt=Date.now();save();updateBell();break;
+    case 'phMain':{const w=web(),i=+id,[x]=w.photos.splice(i,1);w.photos.unshift(x);save();render();break}
+    case 'phDel':{if(!confirm('Smazat tuhle fotku?'))break;const w=web(),[x]=w.photos.splice(+id,1);save();render();if(x&&x.path)sb.storage.from('salon-photos').remove([x.path]).catch(()=>{});break}
     case 'liveX':document.getElementById('live').hidden=true;break;
     case 'notifPerm':try{await Notification.requestPermission()}catch(_){}modal(bellPanel());break;
     case 'showAp':{const a=S.appts.find(x=>x.id===id);document.getElementById('modal').classList.remove('on');if(a){weekStart=sow(parse(a.start))}go('kalendar');break}
@@ -410,7 +455,7 @@ document.addEventListener('input',e=>{
   if(e.target.id==='q'){client.q=e.target.value;const p=e.target.selectionStart;render();const q=document.getElementById('q');q.focus();q.setSelectionRange(p,p)}
   if(e.target.id==='cq')document.getElementById('csug').innerHTML=sugHtml(e.target.value);
 });
-document.addEventListener('change',e=>{if(e.target.name==='svc'&&e.target.form?.id==='fAp'){const v=vById(e.target.value);if(v)e.target.form.dur.value=v.dur}});
+document.addEventListener('change',e=>{if(e.target.id==='phIn'&&e.target.files.length){addPhotos(e.target.files);return}if(e.target.name==='svc'&&e.target.form?.id==='fAp'){const v=vById(e.target.value);if(v)e.target.form.dur.value=v.dur}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='cq'){e.preventDefault();const b=document.querySelector('#csug button');b&&b.click()}});
 
 let drag=null,suppress=false,pendingMove=null;
@@ -486,6 +531,11 @@ document.addEventListener('submit',e=>{
     const data={name:g('name'),dur:+g('dur'),price:+g('price'),desc:g('desc').trim(),online:true};
     const v=vById(f.dataset.id);if(v)Object.assign(v,data);else S.services.push({id:uid(),...data});
     save();close();render();
+  }
+  if(f.id==='fWeb'){
+    const w=web();w.about=g('about').slice(0,600);w.address=g('address');w.phone=g('phone');
+    for(const k of ['instagram','facebook','tiktok','website'])w[k]=socialUrl(k,g(k));
+    save();toast='Stránka uložena.';render();
   }
   if(f.id==='fSalon'){
     const s=S.salon;s.name=g('name')||s.name;s.weeks=Math.max(1,+g('weeks')||8);s.slot=+g('slot')||30;s.tpl=g('tpl')||s.tpl;

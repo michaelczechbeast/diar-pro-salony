@@ -65,6 +65,7 @@ begin
     'name', s.name,
     'open', coalesce(s.settings->'open', '{}'::jsonb),
     'slot', coalesce((s.settings->>'slot')::int, 30),
+    'web', coalesce(s.settings->'web', '{}'::jsonb),
     'services', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'name', r.data->>'name', 'dur', (r.data->>'dur')::int, 'price', (r.data->>'price')::numeric, 'desc', nullif(r.data->>'desc', '')) order by r.data->>'name')
         from public.records r where r.salon_id = s.id and r.kind = 'service' and coalesce((r.data->>'online')::boolean, true)), '[]'::jsonb),
     'breaks', coalesce((select jsonb_agg(jsonb_build_object('days', r.data->'days', 'from', r.data->>'from', 'to', r.data->>'to'))
@@ -149,3 +150,17 @@ revoke all on function public.public_salon(text), public.public_busy(text, date,
 grant execute on function public.public_salon(text), public.public_busy(text, date, date),
   public.request_booking(text, uuid, text, text, text, text, text, boolean) to anon, authenticated;
 grant execute on function public.my_salon_id() to authenticated;
+-- Úložiště fotek: veřejně čitelné, zapisovat smí jen majitel do složky svého salonu
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('salon-photos', 'salon-photos', true, 3145728, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = true, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "salon photos insert" on storage.objects;
+drop policy if exists "salon photos update" on storage.objects;
+drop policy if exists "salon photos delete" on storage.objects;
+create policy "salon photos insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(name))[1] and s.owner = auth.uid()));
+create policy "salon photos update" on storage.objects for update to authenticated
+  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(name))[1] and s.owner = auth.uid()));
+create policy "salon photos delete" on storage.objects for delete to authenticated
+  using (bucket_id = 'salon-photos' and exists (select 1 from public.salons s where s.id::text = (storage.foldername(name))[1] and s.owner = auth.uid()));
