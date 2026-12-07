@@ -70,6 +70,12 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 .hours div{height:60px;font-size:13px;color:var(--mut);text-align:right;padding-right:6px;transform:translateY(-8px)}
 .col{position:relative;border-radius:8px;background:repeating-linear-gradient(to bottom,var(--card) 0 59px,var(--line) 59px 60px);cursor:copy}
 .col.closed{background:var(--soft)}
+.mgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;min-width:640px}.mh{text-align:center;font-size:13px;font-weight:600;color:var(--mut)}
+.mc{min-height:118px;border:1px solid var(--line);border-radius:10px;padding:5px;display:flex;flex-direction:column;gap:3px;overflow:hidden;background:var(--card);cursor:copy;min-width:0}.mgrid.big .mc{min-height:210px}
+.mc.out{opacity:.45}.mc.closed{background:var(--soft)}.mc.today{border:2px solid var(--acc)}
+.mdn{align-self:flex-start;border:0;background:none;font:inherit;font-weight:700;font-size:15px;border-radius:8px;padding:0 6px;cursor:pointer;color:inherit}.mc.today .mdn{background:var(--acc);color:var(--accInk)}
+.mchip{all:unset;cursor:pointer;font-size:13px;line-height:1.3;padding:2px 6px;border-radius:6px;background:var(--okBg);border:1px solid var(--okLine);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.mchip.p{background:var(--wBg);border:1px dashed var(--wLine)}
+.mabs{font-size:12px;color:var(--mut)}.mmore{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--acc);padding:0 6px}
 .ap{position:absolute;left:3px;right:3px;border-radius:8px;padding:4px 7px;overflow:hidden;font-size:13px;line-height:1.25;text-align:left;background:var(--okBg);border:1px solid var(--okLine);cursor:pointer}
 .ap.p{background:var(--wBg);border:2px dashed var(--wLine)}
 .ap b{display:block}
@@ -129,6 +135,18 @@ const parse=s=>{const [a,b]=s.split('T');const [y,m,d]=a.split('-').map(Number);
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const sow=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());const w=(x.getDay()+6)%7;return addDays(x,-w)};
 const fdate=d=>d.getDate()+'. '+(d.getMonth()+1)+'.';
+const day0=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const MONTHS=['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+let calMode=(()=>{try{return localStorage.getItem('calMode')}catch(_){return null}})()||(innerWidth<700?'d3':'w');
+const CALSTEP={d3:3,w:7,w2:14};
+function calDays(){
+  if(!weekStart)weekStart=day0(new Date());const a=day0(weekStart);
+  if(calMode==='d3')return [0,1,2].map(i=>addDays(a,i));
+  if(calMode==='w'||calMode==='w2')return [...Array(calMode==='w'?7:14)].map((_,i)=>addDays(sow(a),i));
+  const f=new Date(a.getFullYear(),a.getMonth(),1),st=sow(f),l=new Date(a.getFullYear(),a.getMonth()+1,0),n=Math.ceil((Math.round((l-st)/864e5)+1)/7)*7;
+  return [...Array(n)].map((_,i)=>addDays(st,i));
+}
+function calShift(dir){const a=day0(weekStart||new Date());weekStart=calMode==='m'?new Date(a.getFullYear(),a.getMonth()+dir,1):addDays(a,dir*CALSTEP[calMode])}
 const fday=d=>DAYS[d.getDay()]+' '+fdate(d);
 const toMin=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
 const fromMin=m=>pad(Math.floor(m/60))+':'+pad(m%60);
@@ -256,16 +274,37 @@ function clientBox(c){
 
 let RANGE=[8,18];
 function weekRange(){
-  if(!weekStart)weekStart=sow(new Date());
   let mn=1440,mx=0;
-  for(let i=0;i<7;i++){const d=addDays(weekStart,i);for(const [a,b] of windows(d)){mn=Math.min(mn,a);mx=Math.max(mx,b)}
+  for(const d of calDays()){for(const [a,b] of windows(d)){mn=Math.min(mn,a);mx=Math.max(mx,b)}
     for(const a of live())if(a.start.startsWith(dkey(d))){const s=toMin(a.start.slice(11,16));mn=Math.min(mn,s);mx=Math.max(mx,s+a.dur)}}
   if(mx===0){mn=480;mx=1080}
   RANGE=[Math.floor(mn/60),Math.min(24,Math.ceil(mx/60))];return RANGE;
 }
+function calHead(days){
+  const a=days[0],e=days[days.length-1],mid=day0(weekStart);
+  const title=calMode==='m'?MONTHS[mid.getMonth()].replace(/^./,c=>c.toUpperCase())+' '+mid.getFullYear():fdate(a)+' – '+fdate(e)+' '+e.getFullYear();
+  const lbl={d3:'3 dny',w:'Týden',w2:'2 týdny',m:'Měsíc'},prev={d3:'Předchozí 3 dny',w:'Předchozí týden',w2:'Předchozí 2 týdny',m:'Předchozí měsíc'},next={d3:'Další 3 dny',w:'Další týden',w2:'Další 2 týdny',m:'Další měsíc'};
+  return `<div class="row between"><h1>${title}</h1>
+  <div class="row"><button class="btn" data-act="wk" data-n="-1" aria-label="${prev[calMode]}">‹</button><button class="btn" data-act="wk" data-n="0">Dnes</button><button class="btn" data-act="wk" data-n="1" aria-label="${next[calMode]}">›</button><button class="btn" data-act="newExc">Nastavit nepřítomnost</button><button class="btn pri" data-act="newAp">+ Termín</button></div></div>
+  <div class="row" role="group" aria-label="Zobrazení kalendáře">${Object.keys(lbl).map(k=>`<button class="chip" aria-pressed="${calMode===k}" data-act="calMode" data-id="${k}">${lbl[k]}</button>`).join('')}</div>`;
+}
+function vMesic(days){
+  const tk=dkey(new Date()),mid=day0(weekStart),big=calMode==='w2',max=big?7:3;
+  const cells=days.map(d=>{const k=dkey(d),w=windows(d),abs=S.exc.find(x=>x.date===k&&x.type==='block'&&x.all);
+    const list=live().filter(a=>a.start.startsWith(k)).sort((a,b)=>a.start.localeCompare(b.start));
+    const out=calMode==='m'&&d.getMonth()!==mid.getMonth();
+    const chips=list.slice(0,max).map(a=>{const c=cById(a.clientId)||{name:'?'};return `<button class="mchip ${a.status==='pending'?'p':''}" data-act="openAp" data-id="${a.id}" title="${esc(a.start.slice(11,16)+' '+c.name)}"><b>${a.start.slice(11,16)}</b> ${esc(c.name)}</button>`}).join('');
+    return `<div class="mc ${out?'out':''} ${!w.length||abs?'closed':''} ${k===tk?'today':''}" data-act="mNew" data-id="${k}">
+      <button class="mdn" data-act="calDay" data-id="${k}" aria-label="Zobrazit ${fday(d)}">${calMode==='m'&&d.getDate()===1?d.getDate()+'. '+(d.getMonth()+1)+'.':d.getDate()+'.'}</button>
+      ${abs?`<span class="mabs">${esc(abs.label||'Nepřítomnost')}</span>`:!w.length?'<span class="mabs">Zavřeno</span>':''}${chips}
+      ${list.length>max?`<button class="mmore" data-act="calDay" data-id="${k}">+ ${list.length-max} další</button>`:''}</div>`}).join('');
+  return `${calHead(days)}<p class="mut small" style="margin:0">Klepnutím na termín ho otevřete, na číslo dne přejdete do týdne. Klepnutím do volného místa zapíšete termín.</p>
+  <section class="card scroll"><div class="mgrid ${big?'big':''}">${['Po','Út','St','Čt','Pá','So','Ne'].map(x=>`<div class="mh">${x}</div>`).join('')}${cells}</div></section>`;
+}
 function vKalendar(){
-  const [h0,h1]=weekRange(),H=60,days=[...Array(7)].map((_,i)=>addDays(weekStart,i)),tk=dkey(new Date());
-  const end=addDays(weekStart,6),R0=h0*60,R1=h1*60,clip=(a,b)=>[Math.max(a,R0),Math.min(b,R1)];
+  const days=calDays();if(calMode==='w2'||calMode==='m')return vMesic(days);
+  const [h0,h1]=weekRange(),H=60,tk=dkey(new Date()),n=days.length;
+  const end=days[n-1],R0=h0*60,R1=h1*60,clip=(a,b)=>[Math.max(a,R0),Math.min(b,R1)];
   const cols=days.map(d=>{const k=dkey(d),w=windows(d).slice().sort((a,b)=>a[0]-b[0]);
     let off='',cur=R0;for(const [a,b] of w){if(a>cur)off+=`<div class="off" style="top:${cur-R0}px;height:${a-cur}px"></div>`;cur=Math.max(cur,b)}
     if(w.length&&cur<R1)off+=`<div class="off" style="top:${cur-R0}px;height:${R1-cur}px"></div>`;
@@ -278,10 +317,9 @@ function vKalendar(){
       const pos=ln.n>1?`left:calc(3px + ${ln.i} * (100% - 6px) / ${ln.n});width:calc((100% - 6px) / ${ln.n} - 2px);right:auto;`:'';
       return `<button class="ap ${a.status==='pending'?'p':''}" style="${pos}top:${top+1}px;height:${Math.max(a.dur-2,26)}px" data-act="openAp" data-id="${a.id}"><b>${tkey(s)} ${esc(c.name)}</b>${esc(v.name)}<span class="rs" aria-hidden="true"></span></button>`}).join('');
     return `<div class="col ${w.length?'':'closed'}" style="height:${(h1-h0)*H}px" data-day="${k}">${w.length?off:'<span class="mut small" style="position:absolute;top:45%;left:0;right:0;text-align:center;pointer-events:none">Zavřeno</span>'}${bl}${aps}</div>`}).join('');
-  return `<div class="row between"><h1>${fdate(weekStart)} – ${fdate(end)} ${end.getFullYear()}</h1>
-  <div class="row"><button class="btn" data-act="wk" data-n="-7" aria-label="Předchozí týden">‹</button><button class="btn" data-act="wk" data-n="0">Tento týden</button><button class="btn" data-act="wk" data-n="7" aria-label="Další týden">›</button><button class="btn" data-act="newExc">Nastavit nepřítomnost</button><button class="btn pri" data-act="newAp">+ Termín</button></div></div>
+  return `${calHead(days)}
   <p class="mut small" style="margin:0">Klepněte do volného místa a zapíšete termín. Termín přesunete tažením (na tabletu podržte prst), délku změníte tažením za spodní okraj. Šrafované jsou pauzy a nepřítomnost, tam se klienti online neobjednají.</p>
-  <section class="card scroll"><div class="week"><span></span>${days.map(d=>`<div class="dh ${dkey(d)===tk?'today':''}">${DAYS[d.getDay()]}<b>${d.getDate()}.</b></div>`).join('')}
+  <section class="card scroll"><div class="week" style="grid-template-columns:52px repeat(${n},minmax(0,1fr));${n<5?'min-width:0':''}"><span></span>${days.map(d=>`<div class="dh ${dkey(d)===tk?'today':''}">${DAYS[d.getDay()]}<b>${d.getDate()}.</b></div>`).join('')}
   <div class="hours">${[...Array(h1-h0)].map((_,i)=>`<div>${h0+i}:00</div>`).join('')}<span class="tm" id="tmS"></span><span class="tm" id="tmE"></span></div>${cols}</div></section>`;
 }
 
@@ -537,8 +575,8 @@ document.addEventListener('click',async e=>{
     case 'phDel':{if(!confirm('Smazat tuhle fotku?'))break;const w=web(),[x]=w.photos.splice(+id,1);save();render();if(x&&x.path)sb.storage.from('salon-photos').remove([x.path]).catch(()=>{});break}
     case 'liveX':document.getElementById('live').hidden=true;break;
     case 'notifPerm':try{await Notification.requestPermission()}catch(_){}modal(bellPanel());break;
-    case 'showAp':{const a=S.appts.find(x=>x.id===id);document.getElementById('modal').classList.remove('on');if(a){weekStart=sow(parse(a.start))}go('kalendar');break}
-    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientovi vědět.';weekStart=sow(parse(m.start));render();break}
+    case 'showAp':{const a=S.appts.find(x=>x.id===id);document.getElementById('modal').classList.remove('on');if(a){weekStart=day0(parse(a.start))}go('kalendar');break}
+    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientovi vědět.';weekStart=day0(parse(m.start));render();break}
     case 'mvNo':close();toast='Nic se nezměnilo.';render();break;
     case 'ok':ap.status='ok';save();close();toast='Termín potvrzen. Dejte klientovi vědět.';render();break;
     case 'no':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Opravdu odmítnout?';break}ap.status='cancel';save();close();toast='Žádost odmítnuta. Navrhněte klientovi jiný čas.';render();break;
@@ -554,7 +592,10 @@ document.addEventListener('click',async e=>{
     case 'remind':modal(remindBox(cById(id)));break;
     case 'reminded':cById(id).reminded=new Date().toISOString();save();close();render();break;
     case 'copyTxt':try{await navigator.clipboard.writeText(b.dataset.txt);b.textContent='Zkopírováno'}catch(_){b.textContent='Kopírování nejde, označte text ručně'}break;
-    case 'wk':weekStart=b.dataset.n==='0'?sow(new Date()):addDays(weekStart||sow(new Date()),+b.dataset.n);render();break;
+    case 'wk':if(b.dataset.n==='0')weekStart=day0(new Date());else calShift(+b.dataset.n);render();break;
+    case 'calMode':calMode=id;try{localStorage.setItem('calMode',id)}catch(_){}render();break;
+    case 'calDay':weekStart=parse(id+'T12:00');calMode='w';render();window.scrollTo(0,0);break;
+    case 'mNew':{if(e.target.closest('.mchip,.mdn,.mmore'))break;const w=windows(parse(id+'T12:00'));modal(apForm({start:id+'T'+fromMin(w.length?w[0][0]:540),serviceId:S.services[0]?.id}));break}
     case 'newSvc':modal(svcForm({}));break;
     case 'editSvc':modal(svcForm(vById(id)));break;
     case 'delSvc':if(b.dataset.sure){S.services=S.services.filter(v=>v.id!==id);save();close();render()}else{b.dataset.sure=1;b.textContent='Opravdu smazat?'}break;
@@ -614,9 +655,9 @@ function edgeCheck(e){
 function flipWeek(dir){
   if(!drag||!drag.on)return;
   const el=drag.el,sec0=document.querySelector('.week')?.closest('.scroll'),sl=sec0?sec0.scrollLeft:0;
-  weekStart=addDays(weekStart||sow(new Date()),dir*7);render();
+  calShift(dir);render();
   document.querySelectorAll('.ap').forEach(x=>{if(x.dataset.id===drag.a.id&&x!==el)x.remove()});
-  const nd=dkey(addDays(parse(drag.day+'T12:00'),dir*7)),col=document.querySelector(`.week .col[data-day="${nd}"]`);
+  const nd=dkey(addDays(parse(drag.day+'T12:00'),dir*CALSTEP[calMode])),col=document.querySelector(`.week .col[data-day="${nd}"]`);
   const sec=document.querySelector('.week')?.closest('.scroll');if(sec)sec.scrollLeft=dir>0?sec.scrollWidth:0;
   if(col){col.appendChild(el);drag.day=nd}
   el.classList.add('drag');showLive(drag);
@@ -676,7 +717,7 @@ document.addEventListener('submit',e=>{
     const cl=clashes(data.start,data.dur,old?.id),fk=data.start+'|'+data.dur;
     if(cl.length&&f.dataset.force!==fk){f.dataset.force=fk;const er=document.getElementById('apErr');er.style.display='block';er.textContent='Pozor! '+cl.join(' ')+' Klepněte znovu na Uložit, pokud ho chcete zapsat i tak.';return}
     if(old)Object.assign(old,data);else S.appts.push({id:uid(),status:'ok',...data});
-    save();close();weekStart=sow(parse(data.start));toast='Termín uložen.';render();
+    save();close();weekStart=day0(parse(data.start));toast='Termín uložen.';render();
   }
   if(f.id==='fC'){
     const data={name:g('name'),phone:g('phone'),email:g('email'),note:g('note'),consent:!!F.get('consent')};
@@ -707,7 +748,7 @@ document.addEventListener('submit',e=>{
     const data={type:g('type')||'block',date:g('date'),from:g('from'),to:g('to'),all:g('type')!=='open'&&!!F.get('all'),label:g('label')};
     if(!data.all&&toMin(data.to||'0:0')<=toMin(data.from||'0:0')){const er=document.getElementById('exErr');er.style.display='block';er.textContent='Čas „do“ musí být později než „od“.';return}
     const x=S.exc.find(y=>y.id===f.dataset.id);if(x)Object.assign(x,data);else S.exc.push({id:uid(),...data});
-    save();close();weekStart=sow(parse(data.date));toast=data.type==='open'?'Výjimečně otevřeno uloženo. Klienti se teď můžou objednat i v tuto dobu.':'Čas zablokován. Klienti se v tuto dobu online neobjednají.';render();
+    save();close();weekStart=day0(parse(data.date));toast=data.type==='open'?'Výjimečně otevřeno uloženo. Klienti se teď můžou objednat i v tuto dobu.':'Čas zablokován. Klienti se v tuto dobu online neobjednají.';render();
   }
   if(f.id==='fBreak'){
     const days=[0,1,2,3,4,5,6].filter(d=>F.get('d'+d));
