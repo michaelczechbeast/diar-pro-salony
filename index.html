@@ -317,7 +317,7 @@ function vNastaveni(){
   ${S.exc.filter(x=>x.date>=dkey(new Date())).sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<button class="item" data-act="openExc" data-id="${x.id}"><div><div style="font-weight:600">${fday(parse(x.date))} · ${x.all?'celý den':x.from+'–'+x.to}</div><div class="mut small">${x.type==='open'?'Výjimečně otevřeno':'Nepřítomnost'}${x.label?' · '+esc(x.label):''}</div></div></button>`).join('')||'<p class="empty">Nic naplánováno.</p>'}
   <button class="btn" data-act="newExc">+ Nastavit nepřítomnost</button></section>
   <section class="card"><h2>Účet</h2><div class="mut small">Přihlášený účet: ${esc(userEmail)}</div>
-  <div class="row"><button class="btn" data-act="copyBk">Zkopírovat zálohu dat</button><button class="btn red" data-act="logout">Odhlásit se</button></div></section></div>`;
+  <div class="row"><button class="btn" data-act="xlsx">Stáhnout data do Excelu</button><button class="btn red" data-act="logout">Odhlásit se</button></div></section></div>`;
 }
 
 const MAXPH=10;
@@ -371,6 +371,26 @@ async function vouSet(id,status){
   const {error}=await sb.from('vouchers').update(patch).eq('id',id);
   if(error){toast='Nepodařilo se uložit. Zkuste to znovu.'}else{Object.assign(v,patch);toast=status==='redeemed'?'Poukázka '+v.code+' je uplatněná.':'Poukázka '+v.code+' je zase platná.'}
   render();
+}
+// Export do Excelu (otevře se i v Google Tabulkách: Soubor → Importovat)
+function loadScript(src){return new Promise((res,rej)=>{if(document.querySelector(`script[src="${src}"]`)&&window.XLSX)return res();const x=document.createElement('script');x.src=src;x.onload=res;x.onerror=rej;document.head.appendChild(x)})}
+async function exportXlsx(){
+  await loadScript('/vendor/xlsx-0.18.5.mini.min.js');
+  if(!VOU.loaded)await loadVou();
+  const X=window.XLSX,dt=v=>v?new Date(v):'',stA={ok:'potvrzeno',pending:'čeká na potvrzení',cancel:'zrušeno'},stV={paid:'platná',redeemed:'uplatněná',cancelled:'zrušená'};
+  const cnt={};for(const a of S.appts)if(a.status==='ok'&&parse(a.start)<new Date())cnt[a.clientId]=(cnt[a.clientId]||0)+1;
+  const klienti=S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name,'cs')).map(c=>({'Jméno':c.name,'Telefon':c.phone||'','E-mail':c.email||'','Poznámka':c.note||'','Souhlas s připomínkami':c.consent?'ano':'ne','Poslední návštěva':lastVisit(c.id)||'','Další termín':nextVisit(c.id)||'','Počet návštěv':cnt[c.id]||0}));
+  const terminy=S.appts.slice().sort((a,b)=>b.start.localeCompare(a.start)).map(a=>{const c=cById(a.clientId)||{},v=vById(a.serviceId)||{};return {'Datum':new Date(a.start.slice(0,10)+'T00:00'),'Čas':a.start.slice(11,16),'Délka (min)':a.dur,'Klient':c.name||'','Telefon':c.phone||'','Služba':v.name||'','Cena (Kč)':v.price??'','Stav':stA[a.status]||a.status||'','Poznámka':a.note||''}});
+  const sluzby=S.services.slice().sort((a,b)=>a.name.localeCompare(b.name,'cs')).map(v=>({'Služba':v.name,'Délka (min)':v.dur,'Cena (Kč)':v.price,'Popis':v.desc||''}));
+  const pouk=VOU.list.map(v=>({'Kód':v.code,'Poukázka':v.title,'Částka (Kč)':+v.amount,'Pro':v.recipient,'Kupující':v.buyer_name,'E-mail kupujícího':v.buyer_email,'Prodáno':dt(v.created_at),'Platí do':dt(v.valid_until),'Stav':stV[v.status]||v.status,'Uplatněno':dt(v.redeemed_at)}));
+  const wb=X.utils.book_new();
+  const add=(rows,name,head)=>{const ws=X.utils.json_to_sheet(rows.length?rows:[Object.fromEntries(head.map(h=>[h,'']))],{cellDates:true,dateNF:'d.m.yyyy'});
+    const cols=Object.keys(rows[0]||Object.fromEntries(head.map(h=>[h,1])));ws['!cols']=cols.map(k=>({wch:Math.min(45,Math.max(k.length+2,...rows.map(r=>r[k] instanceof Date?11:String(r[k]??'').length+1)))}));
+    X.utils.book_append_sheet(wb,ws,name)};
+  add(klienti,'Klienti',['Jméno']);add(terminy,'Termíny',['Datum']);add(sluzby,'Služby',['Služba']);
+  if(pouk.length)add(pouk,'Poukázky',['Kód']);
+  const nm=(S.salon.name||'salon').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_');
+  X.writeFile(wb,'Diar_'+nm+'_'+dkey(new Date())+'.xlsx',{compression:true});
 }
 function web(){return S.salon.web||(S.salon.web={})}
 function vStranka(){
@@ -532,6 +552,7 @@ document.addEventListener('click',async e=>{
     case 'openExc':modal(excForm(S.exc.find(x=>x.id===id)));break;
     case 'delExc':S.exc=S.exc.filter(x=>x.id!==id);save();close();render();break;
     case 'delBreak':S.breaks=S.breaks.filter(x=>x.id!==id);save();render();break;
+    case 'xlsx':{const t=b.textContent;b.disabled=true;b.textContent='Připravuji soubor…';try{await exportXlsx();b.textContent='Staženo ✓'}catch(e){console.error(e);b.textContent='Nepodařilo se, zkuste znovu'}setTimeout(()=>{b.disabled=false;b.textContent=t},2500);break}
     case 'copyBk':try{await navigator.clipboard.writeText(JSON.stringify(S));b.textContent='Záloha zkopírována, uložte ji třeba do poznámek'}catch(_){b.textContent='Kopírování se nepovedlo'}break;
     case 'logout':await sb.auth.signOut();location.reload();break;
   }
