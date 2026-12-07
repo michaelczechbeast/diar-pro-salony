@@ -187,6 +187,18 @@ document.addEventListener('click',e=>{
   if(a==='day')document.getElementById('times')?.scrollIntoView({behavior:'smooth',block:'start'});
   if(a==='time')document.querySelector('#f input')?.focus();
 });
+// Automatické listování hlavní fotky po 5 s; po ručním posunu nebo dotyku chvíli počká
+let slHold=0;
+const slBusy=()=>{slHold=Date.now()};
+setInterval(()=>{
+  const sl=document.getElementById('slides');if(!sl||sl.children.length<2||document.hidden)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  if(document.getElementById('lb').classList.contains('on')||sl.matches(':hover')||Date.now()-slHold<8000)return;
+  const n=sl.children.length,i=Math.round(sl.scrollLeft/sl.clientWidth);
+  sl.scrollTo({left:((i+1)%n)*sl.clientWidth,behavior:'smooth'});
+},5000);
+document.addEventListener('pointerdown',e=>{if(e.target.closest('.hero'))slBusy()},true);
+document.addEventListener('touchstart',e=>{if(e.target.closest&&e.target.closest('.hero'))slBusy()},{passive:true,capture:true});
 document.addEventListener('scroll',e=>{const sl=e.target;if(!sl||sl.id!=='slides')return;const i=Math.round(sl.scrollLeft/sl.clientWidth);sl.parentElement.querySelectorAll('.dots i').forEach((d,k)=>d.classList.toggle('on',k===i))},true);
 document.getElementById('lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.classList.remove('on')});
 document.addEventListener('keydown',e=>{const l=document.getElementById('lb');if(!l.classList.contains('on'))return;if(e.key==='Escape')l.classList.remove('on');if(e.key==='ArrowLeft')lbShow(lbI-1);if(e.key==='ArrowRight')lbShow(lbI+1)});
