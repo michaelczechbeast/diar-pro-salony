@@ -41,6 +41,9 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 .soc{display:flex;gap:10px;flex-wrap:wrap}.soc a{width:48px;height:48px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);background:var(--card)}
 .acts{display:flex;gap:10px;flex-wrap:wrap}.acts>*{flex:1 1 160px;display:flex;align-items:center;justify-content:center;text-decoration:none}
 .btn.out{background:var(--card);color:var(--acc);border:1px solid var(--line)}
+.hero{position:relative}.slides{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:18px;scrollbar-width:none}.slides::-webkit-scrollbar{display:none}.slides>button{flex:0 0 100%;padding:0;border:0;background:none;scroll-snap-align:start;cursor:zoom-in}.slides .cover{border-radius:0}
+.hnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.9);color:#000;font-size:28px;line-height:1;padding-bottom:3px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}.hp{left:10px}.hn{right:10px}
+.dots{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:6px;pointer-events:none}.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 0 3px rgba(0,0,0,.3)}.dots i.on{background:#fff}
 .gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.gal button{flex:0 0 46%;padding:0;border:0;background:none;scroll-snap-align:start}.gal img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}
 @media(min-width:600px){.gal button{flex-basis:31%}}
 .hrs{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}.hrs dt{font-weight:600}.hrs dd{margin:0}.hrs .now{color:var(--acc)}
@@ -107,13 +110,13 @@ function siteTop(){
   const soc=['instagram','facebook','tiktok','website'].map(k=>[k,okUrl(w[k])]).filter(x=>x[1]);
   const names={instagram:'Instagram',facebook:'Facebook',tiktok:'TikTok',website:'Web'};
   const today=new Date().getDay(),hrs=[1,2,3,4,5,6,0].map(d=>{const o=P.open[d];return `<dt class="${d===today?'now':''}">${DAYSL[d]}</dt><dd class="${d===today?'now':''}">${o?o[0]+' – '+o[1]:'zavřeno'}</dd>`}).join('');
-  return `${ph[0]?`<button data-act="lb" data-id="0" style="padding:0;border:0;background:none;display:block" aria-label="Prohlédnout fotky"><img class="cover" src="${esc(ph[0])}" alt="${esc(P.name)}"></button>`:''}
+  return `${ph.length?`<div class="hero"><div class="slides" id="slides">${ph.map((u,i)=>`<button data-act="lb" data-id="${i}" aria-label="Zvětšit fotku ${i+1}"><img class="cover" src="${esc(u)}" alt="${i?'Fotka '+(i+1):esc(P.name)}" ${i?'loading="lazy"':''}></button>`).join('')}</div>
+  ${ph.length>1?`<button class="hnav hp" data-act="sl" data-id="-1" aria-label="Předchozí fotka">‹</button><button class="hnav hn" data-act="sl" data-id="1" aria-label="Další fotka">›</button><div class="dots" aria-hidden="true">${ph.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}</div>`:''}
   <section class="card"><div><h1>${esc(P.name)}</h1></div>
   ${w.about?`<p class="about">${esc(w.about)}</p>`:''}
   <div class="acts"><a class="btn" href="#book">Objednat se online</a>${vouOn()?'<a class="btn out" href="#vou">Dárková poukázka</a>':''}${tel?`<a class="btn out" href="tel:${esc(tel)}">Zavolat</a>`:''}</div>
   ${w.address||tel?`<div class="info">${w.address?`<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(w.address)}" target="_blank" rel="noopener">${ico('pin')}${esc(w.address)}</a>`:''}${tel?`<a href="tel:${esc(tel)}">${ico('phone')}${esc(w.phone)}</a>`:''}</div>`:''}
   ${soc.length?`<div class="soc">${soc.map(([k,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" aria-label="${names[k]}" title="${names[k]}">${ico(k)}</a>`).join('')}</div>`:''}</section>
-  ${ph.length>1?`<section class="card"><h2>Fotky</h2><div class="gal">${ph.map((u,i)=>`<button data-act="lb" data-id="${i}" aria-label="Zvětšit fotku ${i+1}"><img src="${esc(u)}" alt="Fotka ${i+1}" loading="lazy"></button>`).join('')}</div></section>`:''}
   <section class="card"><h2>Otevírací doba</h2><dl class="hrs">${hrs}</dl></section>`;
 }
 let sb,slug,P,busy=[],st={},showDays=10,msg='';
@@ -176,6 +179,7 @@ document.addEventListener('click',e=>{
   if(a==='again'){st={};loadBusy().catch(()=>{})}
   if(a==='vk'){vo.k=id;vo.msg='';render();document.getElementById(id==='custom'?'vcust':'fv')?.scrollIntoView({behavior:'smooth',block:'center'});if(id==='custom')document.getElementById('vcust')?.focus();return}
   if(a==='lb'){lbShow(+id);document.getElementById('lb').classList.add('on');return}
+  if(a==='sl'){const sl=document.getElementById('slides');if(sl){const n=sl.children.length,i=Math.round(sl.scrollLeft/sl.clientWidth),t=(i+ +id+n)%n;sl.scrollTo({left:t*sl.clientWidth,behavior:'smooth'})}return}
   if(a==='lbPrev'){lbShow(lbI-1);return}
   if(a==='lbNext'){lbShow(lbI+1);return}
   if(a==='lbX'){document.getElementById('lb').classList.remove('on');return}
@@ -183,6 +187,7 @@ document.addEventListener('click',e=>{
   if(a==='day')document.getElementById('times')?.scrollIntoView({behavior:'smooth',block:'start'});
   if(a==='time')document.querySelector('#f input')?.focus();
 });
+document.addEventListener('scroll',e=>{const sl=e.target;if(!sl||sl.id!=='slides')return;const i=Math.round(sl.scrollLeft/sl.clientWidth);sl.parentElement.querySelectorAll('.dots i').forEach((d,k)=>d.classList.toggle('on',k===i))},true);
 document.getElementById('lb').addEventListener('click',e=>{if(e.target.id==='lb')e.currentTarget.classList.remove('on')});
 document.addEventListener('keydown',e=>{const l=document.getElementById('lb');if(!l.classList.contains('on'))return;if(e.key==='Escape')l.classList.remove('on');if(e.key==='ArrowLeft')lbShow(lbI-1);if(e.key==='ArrowRight')lbShow(lbI+1)});
 {let x0=null,y0=0;const l=document.getElementById('lb');
