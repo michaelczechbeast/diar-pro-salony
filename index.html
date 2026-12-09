@@ -543,6 +543,16 @@ function svcForm(v){
   <label>Popis pro klienty <span class="mut small">(nepovinné, ukáže se při objednání)</span><textarea name="desc" rows="3" maxlength="300" placeholder="Např. čištění pleti, maska a masáž obličeje.">${esc(v.desc||'')}</textarea></label>
   <div class="row"><button class="btn pri">Uložit</button><button type="button" class="btn" data-act="close">Zavřít</button>${v.id?`<button type="button" class="btn red" data-act="delSvc" data-id="${v.id}">Smazat</button>`:''}</div></div></form>`;
 }
+function changeBox(a){
+  const c=cById(a.clientId)||{name:''},v=vById(a.serviceId),st=toMin(a.start.slice(11,16)),first=(c.name||'').split(' ')[0];
+  const txt=`Dobrý den, potvrzujeme změnu termínu. Nově: ${fday(parse(a.start))} od ${fromMin(st)} do ${fromMin(st+a.dur)}${v?', '+v.name:''}. Kdyby vám to nevyhovovalo, ozvěte se prosím. ${S.salon.name}`;
+  const tel=(c.phone||'').replace(/\s/g,''),ab='text-decoration:none;display:inline-flex;align-items:center';
+  return `<h2>Změna uložena</h2><p style="margin:0">Pošlete klientovi potvrzení o změně termínu:</p>
+  <div class="card" style="background:var(--soft)">${esc(txt)}</div>
+  <div class="row">${tel?`<a class="btn pri" style="${ab}" href="sms:${esc(tel)}?body=${encodeURIComponent(txt)}">Poslat SMS</a>`:''}${c.email?`<a class="btn" style="${ab};color:var(--ink)" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Změna termínu – '+S.salon.name)}&body=${encodeURIComponent(txt)}">Poslat e-mail</a>`:''}
+  <button class="btn" data-act="copyTxt" data-txt="${esc(txt)}">Zkopírovat text</button><button class="btn" data-act="close">Teď ne</button></div>
+  <span class="mut small">${tel||c.email?'Telefon: '+(esc(c.phone)||'—')+(c.email?' · E-mail: '+esc(c.email):'')+'. Pokud se SMS neotevře, zkopírujte text a pošlete ho z telefonu.':'U klienta chybí telefon i e-mail. Text můžete zkopírovat.'}</span>`;
+}
 function remindBox(c){
   const first=c.name.split(' ')[0],txt=S.salon.tpl.replaceAll('{jméno}',first).replaceAll('{salon}',S.salon.name);
   const tel=(c.phone||'').replace(/\s/g,'');
@@ -577,7 +587,7 @@ document.addEventListener('click',async e=>{
     case 'liveX':document.getElementById('live').hidden=true;break;
     case 'notifPerm':try{await Notification.requestPermission()}catch(_){}modal(bellPanel());break;
     case 'showAp':{const a=S.appts.find(x=>x.id===id);document.getElementById('modal').classList.remove('on');if(a){weekStart=day0(parse(a.start))}go('kalendar');break}
-    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;if(m.serviceId)m.a.serviceId=m.serviceId;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientovi vědět.';weekStart=day0(parse(m.start));render();break}
+    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;if(m.serviceId)m.a.serviceId=m.serviceId;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+').';weekStart=day0(parse(m.start));render();modal(changeBox(m.a));break}
     case 'mvNo':close();toast='Nic se nezměnilo.';render();break;
     case 'ok':ap.status='ok';save();close();toast='Termín potvrzen. Dejte klientovi vědět.';render();break;
     case 'no':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Opravdu odmítnout?';break}ap.status='cancel';save();close();toast='Žádost odmítnuta. Navrhněte klientovi jiný čas.';render();break;
