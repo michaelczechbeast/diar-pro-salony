@@ -222,6 +222,7 @@ function render(){
   document.getElementById('nav').innerHTML=TABS.map(([k,l])=>`<button data-go="${k}" ${navV===k?'aria-current="page"':''}>${l}</button>`).join('');
   const V={dnes:vDnes,klienti:vKlienti,klient:vKlient,kalendar:vKalendar,sluzby:vSluzby,stranka:vStranka,poukazky:vPoukazky,nastaveni:vNastaveni}[view]||vDnes;
   document.getElementById('app').innerHTML=(toast?`<p class="note" role="status">${esc(toast)}</p>`:'')+V();
+  {const h=view==='dnes'?'':'#'+view+(view==='klient'&&sel?'/'+sel:'');if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h)}
   toast='';
   updateBell();
 }
@@ -969,6 +970,7 @@ async function openSalon(){
   if(!data){authView='setup';renderAuth();return}
   salonRow=data;document.getElementById('app').innerHTML='<div class="loader" role="status" aria-label="Načítám"><span></span></div>';
   try{await fetchAnns();build(await fetchRows())}catch(e){document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst data. Zkontrolujte internet a obnovte stránku.</p>';return}
+  {const [hv,hs]=decodeURIComponent(location.hash.slice(1)).split('/');if(['klienti','kalendar','sluzby','stranka','poukazky','nastaveni'].includes(hv))view=hv;else if(hv==='klient'&&cById(hs)){view='klient';sel=hs}}
   const sp=new URLSearchParams(location.search).get('stripe');if(sp){history.replaceState(null,'',location.pathname);view='poukazky';payStatus()}
   loadVou().then(updateBell);
   render();setSync('ok');startRealtime();
