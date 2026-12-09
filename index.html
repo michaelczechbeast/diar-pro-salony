@@ -29,7 +29,7 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .top{max-width:1240px;margin:0 auto;padding:12px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.brand{font-weight:700;font-size:20px}
+.brand{font-weight:700;font-size:20px}.logo{flex:none;display:block}
 nav{display:flex;flex-wrap:wrap;gap:6px}
 nav button{height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:600}
 nav button[aria-current=page]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
@@ -117,7 +117,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
 </style>
 </head>
 <body>
-<header><div class="top"><div class="row" style="gap:12px;flex:1 1 auto;flex-wrap:nowrap"><span class="brand" id="brand">Diář</span><span id="sync" class="small mut" role="status"></span><button id="bell" class="bell" style="margin-left:auto" data-act="bell" aria-label="Upozornění" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button></div><nav id="nav"></nav></div></header>
+<header><div class="top"><div class="row" style="gap:12px;flex:1 1 auto;flex-wrap:nowrap"><svg class="logo" aria-hidden="true" width="34" height="34" xmlns="http://www.w3.org/2000/svg" viewBox="40 24 150 150"><path d="M158 108 C182 112 184 148 158 152" fill="#F4EADA" stroke="#24503F" stroke-width="6" stroke-linejoin="round"/><path d="M46 168 L160 168" stroke="#24503F" stroke-width="6" stroke-linecap="round"/><path d="M54 56 L156 38 L156 160 L54 160 Z" fill="#F4EADA" stroke="#24503F" stroke-width="7" stroke-linejoin="round"/><path d="M54 160 Q46 160 46 168" fill="none" stroke="#24503F" stroke-width="6" stroke-linecap="round"/><path d="M54 56 L156 38 L156 52 C134 54 116 66 105 92 C94 72 76 64 54 64 Z" fill="#24503F" stroke="#24503F" stroke-width="4" stroke-linejoin="round"/><path d="M138 41 L150 30 L156 38" fill="#24503F" stroke="#24503F" stroke-width="4" stroke-linejoin="round"/><circle cx="80" cy="92" r="10" fill="#24503F"/><circle cx="130" cy="92" r="10" fill="#24503F"/><path d="M95 106 L116 106 L105.5 124 Z" fill="#C8694A"/></svg><span class="brand" id="brand">Diář</span><span id="sync" class="small mut" role="status"></span><button id="bell" class="bell" style="margin-left:auto" data-act="bell" aria-label="Upozornění" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button></div><nav id="nav"></nav></div></header>
 <main id="app"><div class="loader" role="status" aria-label="Načítám"><span></span></div></main>
 <div id="live" role="status" aria-live="polite" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="card" id="mbox"></div></div>
