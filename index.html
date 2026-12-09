@@ -48,6 +48,7 @@ h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:20px;margin:0}
 .btn.sm{min-height:40px;font-size:15px;padding:6px 12px}
 .hubs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.hub{display:flex;flex-direction:row;gap:14px;align-items:center;justify-content:flex-start;text-align:left;cursor:pointer;font:inherit;color:inherit;min-height:84px}.hub:hover{border-color:var(--acc)}.hub b{display:block;font-size:19px}.hubi{font-size:26px;width:48px;height:48px;border-radius:14px;background:var(--soft);display:grid;place-items:center;flex:none}
 .phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}.ph{display:flex;flex-direction:column;gap:6px;position:relative}.ph img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:10px;background:var(--soft)}.phmain{position:absolute;top:6px;left:6px}.ph .btn{min-height:36px;font-size:14px;padding:4px 10px}
+.item>div:first-child{min-width:0;flex:1 1 auto}.item>div:first-child>div{min-width:0;overflow-wrap:anywhere}.item>div:last-child:not(:first-child){flex:none}.item .row{min-width:0}span.btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:none}
 .item{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line)}
 .item:first-of-type{border-top:0}
 button.item{width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left}
@@ -75,7 +76,7 @@ label.chk input{min-height:0;width:22px;height:22px;margin:0;flex:none}
 .mc.out{opacity:.45}.mc.closed{background:var(--soft)}.mc.today{border:2px solid var(--acc)}
 .mdn{align-self:flex-start;border:0;background:none;font:inherit;font-weight:700;font-size:15px;border-radius:8px;padding:0 6px;cursor:pointer;color:inherit}.mc.today .mdn{background:var(--acc);color:var(--accInk)}
 .mchip{all:unset;cursor:pointer;font-size:13px;line-height:1.3;padding:2px 6px;border-radius:6px;background:var(--okBg);border:1px solid var(--okLine);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}.mchip.p{background:var(--wBg);border:1px dashed var(--wLine)}
-.mabs{font-size:12px;color:var(--mut)}.mmore{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--acc);padding:0 6px}
+.mabs{font-size:12px;color:var(--mut)}.mchip{touch-action:manipulation;user-select:none;-webkit-user-select:none}.mchip.mfrom{opacity:.35}.mchip.mhold{outline:2px solid var(--acc)}.mghost{position:fixed;z-index:60;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.25);opacity:.95}.mc.mdrop{border:2px dashed var(--acc);background:var(--soft)}.mmore{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--acc);padding:0 6px}
 .ap{position:absolute;left:3px;right:3px;border-radius:8px;padding:4px 7px;overflow:hidden;font-size:13px;line-height:1.25;text-align:left;background:var(--okBg);border:1px solid var(--okLine);cursor:pointer}
 .ap.p{background:var(--wBg);border:2px dashed var(--wLine)}
 .ap b{display:block}
@@ -694,7 +695,11 @@ function endDrag(){
   const ns=d.day+'T'+fromMin(d.min),moved=ns!==d.a.start||d.dur!==d.a.dur;
   if(!moved){render();return}
   hideLive(d);d.el.classList.add('drag');
-  pendingMove={a:d.a,start:ns,dur:d.dur};
+  askMove(d.a,ns,d.dur,d.mode,d.min);
+}
+function askMove(a,ns,dur,mode,min){
+  const d={a,dur,mode,min:min??toMin(ns.slice(11,16))};
+  pendingMove={a,start:ns,dur};
   const c=cById(d.a.clientId)||{name:'?'},o=parse(d.a.start),om=toMin(d.a.start.slice(11,16)),clash=clashes(ns,d.dur,d.a.id);
   const line=(dt,m,du)=>fday(dt)+', '+fromMin(m)+'–'+fromMin(m+du)+' ('+fdur(du)+')';
   modal(`<h2>${d.mode==='size'?'Změnit délku termínu?':'Přesunout termín?'}</h2><div style="font-weight:600">${esc(c.name)}</div>
@@ -703,6 +708,37 @@ function endDrag(){
   ${clash.length?`<div class="note" role="alert"><b>Pozor!</b>${clash.map(t=>`<div>${esc(t)}</div>`).join('')}</div>`:''}
   <div class="row"><button class="btn pri" data-act="mvOk">${clash.length?'Přesto potvrdit':'Potvrdit změnu'}</button><button class="btn" data-act="mvNo">Vrátit zpět</button></div>`);
 }
+// Přesun termínu v zobrazení 2 týdny / měsíc: chytit štítek a pustit na jiný den (čas zůstane)
+let mdrag=null;
+document.addEventListener('pointerdown',e=>{
+  const ch=e.target.closest&&e.target.closest('.mchip');if(!ch||e.button>0)return;
+  const a=S.appts.find(x=>x.id===ch.dataset.id);if(!a)return;
+  mdrag={a,el:ch,x0:e.clientX,y0:e.clientY,on:false,touch:e.pointerType==='touch',ready:e.pointerType!=='touch'};
+  if(mdrag.touch)mdrag.t=setTimeout(()=>{if(mdrag){mdrag.ready=true;navigator.vibrate&&navigator.vibrate(15);ch.classList.add('mhold')}},350);
+});
+document.addEventListener('pointermove',e=>{
+  if(!mdrag)return;const dx=e.clientX-mdrag.x0,dy=e.clientY-mdrag.y0;
+  if(!mdrag.on){
+    if(Math.hypot(dx,dy)<6)return;
+    if(!mdrag.ready){clearTimeout(mdrag.t);mdrag=null;return}
+    mdrag.on=true;const r=mdrag.el.getBoundingClientRect(),g=mdrag.el.cloneNode(true);
+    g.className='mchip mghost'+(mdrag.el.classList.contains('p')?' p':'');g.style.width=r.width+'px';document.body.appendChild(g);mdrag.g=g;mdrag.el.classList.add('mfrom');
+  }
+  e.preventDefault();
+  mdrag.g.style.left=(e.clientX-20)+'px';mdrag.g.style.top=(e.clientY-14)+'px';
+  const cell=document.elementsFromPoint(e.clientX,e.clientY).find(n=>n.classList&&n.classList.contains('mc'));
+  document.querySelectorAll('.mc.mdrop').forEach(n=>n!==cell&&n.classList.remove('mdrop'));
+  if(cell)cell.classList.add('mdrop');mdrag.cell=cell;
+},{passive:false});
+function endMDrag(){
+  if(!mdrag)return;clearTimeout(mdrag.t);const d=mdrag;mdrag=null;d.el.classList.remove('mhold','mfrom');
+  document.querySelectorAll('.mc.mdrop').forEach(n=>n.classList.remove('mdrop'));
+  if(!d.on)return;d.g.remove();suppress=true;setTimeout(()=>suppress=false,0);
+  const k=d.cell&&d.cell.dataset.id;if(!k)return;
+  const ns=k+'T'+d.a.start.slice(11,16);if(ns===d.a.start)return;
+  askMove(d.a,ns,d.a.dur,'move');
+}
+document.addEventListener('pointerup',endMDrag);document.addEventListener('pointercancel',endMDrag);
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,F=new FormData(f),g=k=>(F.get(k)||'').toString().trim();
