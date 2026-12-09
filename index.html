@@ -577,7 +577,7 @@ document.addEventListener('click',async e=>{
     case 'liveX':document.getElementById('live').hidden=true;break;
     case 'notifPerm':try{await Notification.requestPermission()}catch(_){}modal(bellPanel());break;
     case 'showAp':{const a=S.appts.find(x=>x.id===id);document.getElementById('modal').classList.remove('on');if(a){weekStart=day0(parse(a.start))}go('kalendar');break}
-    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientovi vědět.';weekStart=day0(parse(m.start));render();break}
+    case 'mvOk':{const m=pendingMove;pendingMove=null;m.a.start=m.start;m.a.dur=m.dur;if(m.serviceId)m.a.serviceId=m.serviceId;save();close();toast='Změna uložena: '+fday(parse(m.start))+', '+m.start.slice(11,16)+'–'+fromMin(toMin(m.start.slice(11,16))+m.dur)+' ('+fdur(m.dur)+'). Nezapomeňte dát klientovi vědět.';weekStart=day0(parse(m.start));render();break}
     case 'mvNo':close();toast='Nic se nezměnilo.';render();break;
     case 'ok':ap.status='ok';save();close();toast='Termín potvrzen. Dejte klientovi vědět.';render();break;
     case 'no':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Opravdu odmítnout?';break}ap.status='cancel';save();close();toast='Žádost odmítnuta. Navrhněte klientovi jiný čas.';render();break;
@@ -698,27 +698,33 @@ function endDrag(){
   askMove(d.a,ns,d.dur,d.mode,d.min);
 }
 function askMove(a,ns,dur,mode,min){
-  const d={a,dur,mode,min:min??toMin(ns.slice(11,16))};
-  pendingMove={a,start:ns,dur};
-  const c=cById(d.a.clientId)||{name:'?'},o=parse(d.a.start),om=toMin(d.a.start.slice(11,16));
-  const line=(dt,m,du)=>fday(dt)+', '+fromMin(m)+'–'+fromMin(m+du)+' ('+fdur(du)+')';
-  modal(`<h2>${d.mode==='size'?'Změnit délku termínu?':'Přesunout termín?'}</h2><div style="font-weight:600">${esc(c.name)}</div>
-  <div><span class="mut small">Původně</span><div style="text-decoration:line-through" class="mut">${line(o,om,d.a.dur)}</div></div>
-  ${d.mode==='day'?(()=>{const h=+ns.slice(11,13),m=+ns.slice(14,16),p2=n=>String(n).padStart(2,'0'),mins=[...new Set([0,15,30,45,m])].sort((x,y)=>x-y);
-    return `<div><span class="mut small">Nový čas začátku</span><div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center;margin-top:4px"><select id="mvH" aria-label="Hodina" style="width:auto;font-size:20px">${Array.from({length:24},(_,i)=>`<option${i===h?' selected':''}>${p2(i)}</option>`).join('')}</select><b style="font-size:20px">:</b><select id="mvM" aria-label="Minuta" style="width:auto;font-size:20px">${mins.map(i=>`<option${i===m?' selected':''}>${p2(i)}</option>`).join('')}</select></div></div>`})():''}
+  pendingMove={a,start:ns,dur,serviceId:a.serviceId};
+  const c=cById(a.clientId)||{name:'?'},o=parse(a.start),om=toMin(a.start.slice(11,16)),ov=vById(a.serviceId);
+  const h=+ns.slice(11,13),m=+ns.slice(14,16),p2=n=>String(n).padStart(2,'0'),mins=[...new Set([0,15,30,45,m])].sort((x,y)=>x-y);
+  const durs=[...new Set([...Array(32)].map((_,i)=>(i+1)*15).concat(dur))].sort((x,y)=>x-y);
+  modal(`<h2>${mode==='size'?'Změnit délku termínu?':'Přesunout termín?'}</h2><div style="font-weight:600">${esc(c.name)}</div>
+  <div><span class="mut small">Původně</span><div style="text-decoration:line-through" class="mut">${fday(o)}, ${fromMin(om)}–${fromMin(om+a.dur)} (${fdur(a.dur)})${ov?' · '+esc(ov.name):''}</div></div>
+  <div class="row" style="gap:12px;align-items:flex-end">
+    <div><span class="mut small">Začátek</span><div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center;margin-top:4px"><select id="mvH" aria-label="Hodina" style="width:auto">${Array.from({length:24},(_,i)=>`<option${i===h?' selected':''}>${p2(i)}</option>`).join('')}</select><b>:</b><select id="mvM" aria-label="Minuta" style="width:auto">${mins.map(i=>`<option${i===m?' selected':''}>${p2(i)}</option>`).join('')}</select></div></div>
+    <label style="flex:1 1 180px">Služba<select id="mvS">${S.services.map(v=>`<option value="${v.id}"${v.id===a.serviceId?' selected':''}>${esc(v.name)}</option>`).join('')}</select></label>
+    <label style="flex:0 1 130px">Délka<select id="mvD">${durs.map(n=>`<option value="${n}"${n===dur?' selected':''}>${fdur(n)}</option>`).join('')}</select></label>
+  </div>
   <div id="mvInfo"></div>`);
   mvInfo();
 }
 function mvInfo(){
   const m=pendingMove,box=document.getElementById('mvInfo');if(!m||!box)return;
-  const st=toMin(m.start.slice(11,16)),clash=clashes(m.start,m.dur,m.a.id);
-  box.innerHTML=`<div><span class="mut small">Nově</span><div style="font-size:20px;font-weight:700">${fday(parse(m.start))+', '+fromMin(st)+'–'+fromMin(st+m.dur)+' ('+fdur(m.dur)+')'}</div></div>
+  const st=toMin(m.start.slice(11,16)),clash=clashes(m.start,m.dur,m.a.id),v=vById(m.serviceId);
+  box.innerHTML=`<div><span class="mut small">Nově</span><div style="font-size:20px;font-weight:700">${fday(parse(m.start))+', '+fromMin(st)+'–'+fromMin(st+m.dur)+' ('+fdur(m.dur)+')'}</div>${v?`<div>${esc(v.name)}</div>`:''}</div>
   ${clash.length?`<div class="note" role="alert" style="margin-top:10px"><b>Pozor!</b>${clash.map(t=>`<div>${esc(t)}</div>`).join('')}</div>`:''}
   <div class="row" style="margin-top:12px"><button class="btn pri" data-act="mvOk">${clash.length?'Přesto potvrdit':'Potvrdit změnu'}</button><button class="btn" data-act="mvNo">Vrátit zpět</button></div>`;
 }
 document.addEventListener('change',e=>{
-  if(!/^mv[HM]$/.test(e.target.id)||!pendingMove)return;
-  pendingMove.start=pendingMove.start.slice(0,11)+document.getElementById('mvH').value+':'+document.getElementById('mvM').value;mvInfo();
+  const id=e.target.id,m=pendingMove;if(!m||!/^mv[HMSD]$/.test(id))return;
+  if(id==='mvS'){m.serviceId=e.target.value;const v=vById(m.serviceId),sd=document.getElementById('mvD');
+    if(v&&v.dur){m.dur=v.dur;if(![...sd.options].some(o=>+o.value===v.dur))sd.add(new Option(fdur(v.dur),v.dur));sd.value=v.dur}}
+  if(id==='mvD')m.dur=+e.target.value;
+  m.start=m.start.slice(0,11)+document.getElementById('mvH').value+':'+document.getElementById('mvM').value;mvInfo();
 });
 // Přesun termínu v zobrazení 2 týdny / měsíc: chytit štítek a pustit na jiný den (čas jde upravit v potvrzení)
 let mdrag=null;
