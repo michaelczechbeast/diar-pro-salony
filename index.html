@@ -700,15 +700,27 @@ function endDrag(){
 function askMove(a,ns,dur,mode,min){
   const d={a,dur,mode,min:min??toMin(ns.slice(11,16))};
   pendingMove={a,start:ns,dur};
-  const c=cById(d.a.clientId)||{name:'?'},o=parse(d.a.start),om=toMin(d.a.start.slice(11,16)),clash=clashes(ns,d.dur,d.a.id);
+  const c=cById(d.a.clientId)||{name:'?'},o=parse(d.a.start),om=toMin(d.a.start.slice(11,16));
   const line=(dt,m,du)=>fday(dt)+', '+fromMin(m)+'–'+fromMin(m+du)+' ('+fdur(du)+')';
   modal(`<h2>${d.mode==='size'?'Změnit délku termínu?':'Přesunout termín?'}</h2><div style="font-weight:600">${esc(c.name)}</div>
   <div><span class="mut small">Původně</span><div style="text-decoration:line-through" class="mut">${line(o,om,d.a.dur)}</div></div>
-  <div><span class="mut small">Nově</span><div style="font-size:20px;font-weight:700">${line(parse(ns),d.min,d.dur)}</div></div>
-  ${clash.length?`<div class="note" role="alert"><b>Pozor!</b>${clash.map(t=>`<div>${esc(t)}</div>`).join('')}</div>`:''}
-  <div class="row"><button class="btn pri" data-act="mvOk">${clash.length?'Přesto potvrdit':'Potvrdit změnu'}</button><button class="btn" data-act="mvNo">Vrátit zpět</button></div>`);
+  ${d.mode==='day'?(()=>{const h=+ns.slice(11,13),m=+ns.slice(14,16),p2=n=>String(n).padStart(2,'0'),mins=[...new Set([0,15,30,45,m])].sort((x,y)=>x-y);
+    return `<div><span class="mut small">Nový čas začátku</span><div class="row" style="gap:6px;flex-wrap:nowrap;align-items:center;margin-top:4px"><select id="mvH" aria-label="Hodina" style="width:auto;font-size:20px">${Array.from({length:24},(_,i)=>`<option${i===h?' selected':''}>${p2(i)}</option>`).join('')}</select><b style="font-size:20px">:</b><select id="mvM" aria-label="Minuta" style="width:auto;font-size:20px">${mins.map(i=>`<option${i===m?' selected':''}>${p2(i)}</option>`).join('')}</select></div></div>`})():''}
+  <div id="mvInfo"></div>`);
+  mvInfo();
 }
-// Přesun termínu v zobrazení 2 týdny / měsíc: chytit štítek a pustit na jiný den (čas zůstane)
+function mvInfo(){
+  const m=pendingMove,box=document.getElementById('mvInfo');if(!m||!box)return;
+  const st=toMin(m.start.slice(11,16)),clash=clashes(m.start,m.dur,m.a.id);
+  box.innerHTML=`<div><span class="mut small">Nově</span><div style="font-size:20px;font-weight:700">${fday(parse(m.start))+', '+fromMin(st)+'–'+fromMin(st+m.dur)+' ('+fdur(m.dur)+')'}</div></div>
+  ${clash.length?`<div class="note" role="alert" style="margin-top:10px"><b>Pozor!</b>${clash.map(t=>`<div>${esc(t)}</div>`).join('')}</div>`:''}
+  <div class="row" style="margin-top:12px"><button class="btn pri" data-act="mvOk">${clash.length?'Přesto potvrdit':'Potvrdit změnu'}</button><button class="btn" data-act="mvNo">Vrátit zpět</button></div>`;
+}
+document.addEventListener('change',e=>{
+  if(!/^mv[HM]$/.test(e.target.id)||!pendingMove)return;
+  pendingMove.start=pendingMove.start.slice(0,11)+document.getElementById('mvH').value+':'+document.getElementById('mvM').value;mvInfo();
+});
+// Přesun termínu v zobrazení 2 týdny / měsíc: chytit štítek a pustit na jiný den (čas jde upravit v potvrzení)
 let mdrag=null;
 document.addEventListener('pointerdown',e=>{
   const ch=e.target.closest&&e.target.closest('.mchip');if(!ch||e.button>0)return;
@@ -736,7 +748,7 @@ function endMDrag(){
   if(!d.on)return;d.g.remove();suppress=true;setTimeout(()=>suppress=false,0);
   const k=d.cell&&d.cell.dataset.id;if(!k)return;
   const ns=k+'T'+d.a.start.slice(11,16);if(ns===d.a.start)return;
-  askMove(d.a,ns,d.a.dur,'move');
+  askMove(d.a,ns,d.a.dur,'day');
 }
 document.addEventListener('pointerup',endMDrag);document.addEventListener('pointercancel',endMDrag);
 document.addEventListener('pointerup',endDrag);document.addEventListener('pointercancel',endDrag);
