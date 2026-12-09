@@ -297,7 +297,7 @@ function vMesic(days){
     const chips=list.slice(0,max).map(a=>{const c=cById(a.clientId)||{name:'?'};return `<button class="mchip ${a.status==='pending'?'p':''}" data-act="openAp" data-id="${a.id}" title="${esc(a.start.slice(11,16)+' '+c.name)}"><b>${a.start.slice(11,16)}</b> ${esc(c.name)}</button>`}).join('');
     return `<div class="mc ${out?'out':''} ${!w.length||abs?'closed':''} ${k===tk?'today':''}" data-act="mNew" data-id="${k}">
       <button class="mdn" data-act="calDay" data-id="${k}" aria-label="Zobrazit ${fday(d)}">${calMode==='m'&&d.getDate()===1?d.getDate()+'. '+(d.getMonth()+1)+'.':d.getDate()+'.'}</button>
-      ${abs?`<span class="mabs">${esc(abs.label||'Nepřítomnost')}</span>`:!w.length?'<span class="mabs">Zavřeno</span>':''}${chips}
+      ${abs?`<span class="mabs">${esc(abs.label||'Nepřítomnost')}</span>`:!w.length?'<span class="mabs">Zavřeno</span>':S.exc.filter(x=>x.date===k&&x.type==='open').map(x=>`<span class="mabs">Výjimečně ${x.from}–${x.to}</span>`).join('')}${chips}
       ${list.length>max?`<button class="mmore" data-act="calDay" data-id="${k}">+ ${list.length-max} další</button>`:''}</div>`}).join('');
   return `${calHead(days)}<p class="mut small" style="margin:0">Klepnutím na termín ho otevřete, na číslo dne přejdete do týdne. Klepnutím do volného místa zapíšete termín.</p>
   <section class="card scroll"><div class="mgrid ${big?'big':''}">${['Po','Út','St','Čt','Pá','So','Ne'].map(x=>`<div class="mh">${x}</div>`).join('')}${cells}</div></section>`;
