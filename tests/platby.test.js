@@ -11,6 +11,7 @@ function filt(rows,q){for(const [k,v] of q){if(['select','order','limit','on_con
   if(q.get('limit'))rows=rows.slice(0,+q.get('limit'));return rows}
 const res=(status,body,text)=>({ok:status<300,status,text:async()=>text!==undefined?text:JSON.stringify(body),json:async()=>body});
 global.fetch=async(url,o={})=>{
+  if((o.method||'GET')==='GET'&&o.headers&&o.headers['Content-Type']&&!url.includes('db.test'))return res(500,{errors:[{description:'Cannot consume content type'}]});
   const u=new URL(url),m=o.method||'GET',body=o.body?(o.headers&&/json/.test(o.headers['Content-Type']||'')?JSON.parse(o.body):o.body):null;
   if(u.host==='db.test'){
     if(u.pathname==='/auth/v1/user')return o.headers.Authorization==='Bearer good'?res(200,{id:'u1'}):res(401,{});

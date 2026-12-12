@@ -74,7 +74,8 @@ function gopay(g) {
   }
   const api = async (method, path, body) => {
     const t = await token();
-    return jfetch(base + path, { method, headers: { Authorization: 'Bearer ' + t, Accept: 'application/json', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    const h = { Authorization: 'Bearer ' + t, Accept: 'application/json' }; if (body) h['Content-Type'] = 'application/json';
+    return jfetch(base + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   };
   return {
     async verify() {
@@ -102,7 +103,7 @@ function gopay(g) {
 function comgate(g) {
   const base = (env.COMGATE_BASE || 'https://payments.comgate.cz').replace(/\/$/, '');
   const auth = () => 'Basic ' + b64(g.account_id + ':' + open(g.secret_enc));
-  const call = (method, path, body) => jfetch(base + path, { method, headers: { Authorization: auth(), Accept: 'application/json', 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const call = (method, path, body) => { const h = { Authorization: auth(), Accept: 'application/json' }; if (body) h['Content-Type'] = 'application/json'; return jfetch(base + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); };
   return {
     async verify() {
       // Dotaz na neexistující platbu: špatné údaje vrátí chybu přístupu, správné jen "nenalezeno".
