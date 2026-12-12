@@ -4,7 +4,9 @@ const crypto = require('crypto');
 const env = process.env;
 const SUPA_URL = () => (env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').replace(/\/$/, '');
 const SUPA_KEY = () => env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY || '';
-const ENC_KEY = () => env.PAY_ENC_KEY || '';
+// Klíč pro šifrování hesel k branám. Když není zvlášť nastavený PAY_ENC_KEY, odvodí se z tajného klíče Supabase,
+// který je jen na serveru. (Při jeho výměně musí firmy údaje k bráně zadat znovu.)
+const ENC_KEY = () => env.PAY_ENC_KEY || ((env.SUPABASE_JWT_SECRET || SUPA_KEY()) ? 'diar-pay-enc:' + (env.SUPABASE_JWT_SECRET || SUPA_KEY()) : '');
 
 function configured() { return !!(SUPA_URL() && SUPA_KEY() && ENC_KEY().length >= 16); }
 function send(res, status, obj) { res.setHeader('Cache-Control', 'no-store'); res.status(status).json(obj); }

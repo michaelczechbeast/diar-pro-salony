@@ -66,7 +66,7 @@ Peníze jdou přímo firmě. Hesla k branám ukládá jen server a jsou šifrova
 
 Proměnné prostředí ve Vercelu (jen na serveru, nikdy s předponou NEXT_PUBLIC_):
 - `SUPABASE_SERVICE_ROLE_KEY` (nebo `SUPABASE_SECRET_KEY`): obvykle už doplnila integrace Supabase
-- `PAY_ENC_KEY`: náhodný dlouhý řetězec (aspoň 32 znaků) pro šifrování hesel k branám. Po nastavení už neměnit, jinak se uložené údaje musí zadat znovu.
+- `PAY_ENC_KEY` (nepovinné): klíč pro šifrování hesel k branám. Když chybí, odvodí se ze `SUPABASE_JWT_SECRET` / service klíče. Po spuštění už neměnit, jinak se uložené údaje k branám musí zadat znovu.
 - `APP_URL` (nepovinné): veřejná adresa webu, např. `https://diarko.cz`
 
 GoPay posílá výsledek platby na adresu, kterou diář předá u každé platby. U Comgate musí firma v portálu vyplnit
