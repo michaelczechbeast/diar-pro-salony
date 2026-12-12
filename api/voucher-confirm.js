@@ -8,7 +8,7 @@ module.exports = async (req, res) => {
     const [order] = await L.db('pay_orders?select=*&id=eq.' + oid); if (!order) return L.send(res, 404, { error: 'ORDER' });
     const r = await L.settle(order);
     if (r.state === 'paid') return L.send(res, 200, { token: r.token });
-    const [s] = await L.db('salons?select=slug&id=eq.' + order.salon_id);
-    L.send(res, 200, { [r.state]: true, slug: s && s.slug });
+    const [s] = await L.db('salons?select=slug,name&id=eq.' + order.salon_id);
+    L.send(res, 200, { [r.state]: true, slug: s && s.slug, name: s && s.name });
   } catch (e) { console.error(e); L.send(res, 500, { error: 'FAILED' }); }
 };
