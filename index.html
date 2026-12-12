@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Diář pro salon</title>
+<title>Diář a objednávky</title>
 <link rel="icon" href="/icon.svg?v=3">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#2F5D50">
@@ -29,7 +29,7 @@ button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .top{max-width:1240px;margin:0 auto;padding:12px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.brand{font-weight:700;font-size:20px}.logo{flex:none;display:block}
+.brand{font-weight:700;font-size:20px}table.imp{border-collapse:collapse;width:100%;font-size:14px}table.imp th,table.imp td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}table.imp th{position:sticky;top:0;background:var(--card)}.home{all:unset;display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0;border-radius:10px}.home:focus-visible{outline:2px solid var(--acc);outline-offset:3px}.home:hover .brand{text-decoration:underline;text-underline-offset:4px}.logo{flex:none;display:block}
 nav{display:flex;flex-wrap:wrap;gap:6px}
 nav button{height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:600}
 nav button[aria-current=page]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
@@ -117,7 +117,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--in
 </style>
 </head>
 <body>
-<header><div class="top"><div class="row" style="gap:12px;flex:1 1 auto;flex-wrap:nowrap"><svg class="logo" aria-hidden="true" width="34" height="34" xmlns="http://www.w3.org/2000/svg" viewBox="40 24 150 150"><path d="M158 108 C182 112 184 148 158 152" fill="#F4EADA" stroke="#24503F" stroke-width="6" stroke-linejoin="round"/><path d="M46 168 L160 168" stroke="#24503F" stroke-width="6" stroke-linecap="round"/><path d="M54 56 L156 38 L156 160 L54 160 Z" fill="#F4EADA" stroke="#24503F" stroke-width="7" stroke-linejoin="round"/><path d="M54 160 Q46 160 46 168" fill="none" stroke="#24503F" stroke-width="6" stroke-linecap="round"/><path d="M54 56 L156 38 L156 52 C134 54 116 66 105 92 C94 72 76 64 54 64 Z" fill="#24503F" stroke="#24503F" stroke-width="4" stroke-linejoin="round"/><path d="M138 41 L150 30 L156 38" fill="#24503F" stroke="#24503F" stroke-width="4" stroke-linejoin="round"/><circle cx="80" cy="92" r="10" fill="#24503F"/><circle cx="130" cy="92" r="10" fill="#24503F"/><path d="M95 106 L116 106 L105.5 124 Z" fill="#C8694A"/></svg><span class="brand" id="brand">Diář</span><span id="sync" class="small mut" role="status"></span><button id="bell" class="bell" style="margin-left:auto" data-act="bell" aria-label="Upozornění" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button></div><nav id="nav"></nav></div></header>
+<header><div class="top"><div class="row" style="gap:12px;flex:1 1 auto;flex-wrap:nowrap"><button type="button" class="home" data-go="dnes" aria-label="Na hlavní stránku"><svg class="logo" aria-hidden="true" width="34" height="34" xmlns="http://www.w3.org/2000/svg" viewBox="40 24 150 150"><path d="M158 108 C182 112 184 148 158 152" fill="#F4EADA" stroke="#24503F" stroke-width="6" stroke-linejoin="round"/><path d="M46 168 L160 168" stroke="#24503F" stroke-width="6" stroke-linecap="round"/><path d="M54 56 L156 38 L156 160 L54 160 Z" fill="#F4EADA" stroke="#24503F" stroke-width="7" stroke-linejoin="round"/><path d="M54 160 Q46 160 46 168" fill="none" stroke="#24503F" stroke-width="6" stroke-linecap="round"/><path d="M54 56 L156 38 L156 52 C134 54 116 66 105 92 C94 72 76 64 54 64 Z" fill="#24503F" stroke="#24503F" stroke-width="4" stroke-linejoin="round"/><path d="M138 41 L150 30 L156 38" fill="#24503F" stroke="#24503F" stroke-width="4" stroke-linejoin="round"/><circle cx="80" cy="92" r="10" fill="#24503F"/><circle cx="130" cy="92" r="10" fill="#24503F"/><path d="M95 106 L116 106 L105.5 124 Z" fill="#C8694A"/></svg><span class="brand" id="brand">Diář</span></button><span id="sync" class="small mut" role="status"></span><button id="bell" class="bell" style="margin-left:auto" data-act="bell" aria-label="Upozornění" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span id="bellN" class="badge" hidden></span></button></div><nav id="nav"></nav></div></header>
 <main id="app"><div class="loader" role="status" aria-label="Načítám"><span></span></div></main>
 <div id="live" role="status" aria-live="polite" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="card" id="mbox"></div></div>
@@ -155,9 +155,9 @@ const fdur=m=>{const h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(h&&r?' ':''
 const kc=n=>new Intl.NumberFormat('cs-CZ').format(n)+' Kč';
 
 function defaults(){
-  return {salon:{name:'Můj salon',slot:30,weeks:8,
+  return {salon:{name:'Moje firma',slot:30,weeks:8,
     open:{1:['09:00','17:00'],2:['09:00','17:00'],3:['09:00','17:00'],4:['09:00','17:00'],5:['09:00','17:00'],6:null,0:null},
-    tpl:'Dobrý den, {jméno}, už je to nějaký čas od Vaší poslední návštěvy. Budeme rádi, když se zase objednáte. {salon}'},
+    tpl:'Dobrý den, {jméno}, už je to nějaký čas od Vaší poslední návštěvy. Budeme rádi, když se zase objednáte. {firma}'},
     services:[],clients:[],appts:[],breaks:[],exc:[]};
 }
 const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
@@ -243,7 +243,7 @@ function vDnes(){
   ${pend.map(a=>{const d=parse(a.start);return `<div class="item" style="flex-wrap:wrap"><div><div style="font-weight:600">${esc((cById(a.clientId)||{}).name)}</div><div class="small">${fday(d)} v ${tkey(d)} · ${esc((vById(a.serviceId)||{}).name)}</div>${a.note?`<div class="mut small">„${esc(a.note)}“</div>`:''}</div>
   <div class="row"><button class="btn pri sm" data-act="ok" data-id="${a.id}">Potvrdit</button><button class="btn sm" data-act="no" data-id="${a.id}">Odmítnout</button></div></div>`}).join('')}</section>`:''}
   <div class="grid2">
-  <section class="card"><h2>Dnes v salonu</h2><p class="mut small" style="margin:0">Klepnutím na termín ho upravíte, přesunete nebo zrušíte.</p>${today.length?today.map(a=>apRow(a,a.status==='pending'?'<span class="tag">čeká</span>':'')).join(''):'<p class="empty">Dnes nemáte nikoho zapsaného.</p>'}</section>
+  <section class="card"><h2>Dnes</h2><p class="mut small" style="margin:0">Klepnutím na termín ho upravíte, přesunete nebo zrušíte.</p>${today.length?today.map(a=>apRow(a,a.status==='pending'?'<span class="tag">čeká</span>':'')).join(''):'<p class="empty">Dnes nemáte nikoho zapsaného.</p>'}</section>
   <section class="card"><h2>Je čas připomenout se</h2><p class="mut small" style="margin:0">Klienti, u kterých je poslední návštěva víc než ${S.salon.weeks} týdnů zpátky a nemají další termín.</p>
   ${od.length>8?`<button class="btn sm" data-act="cf" data-id="due">Zobrazit všech ${od.length}</button>`:''}
   ${od.length?od.slice(0,8).map(c=>`<div class="item"><div><div style="font-weight:600">${esc(c.name)}</div><div class="mut small">${lastVisit(c.id)?'naposled '+ago(lastVisit(c.id)):'zatím bez návštěvy'}</div></div><button class="btn sm" data-act="remind" data-id="${c.id}">Připomenout</button></div>`).join(''):'<p class="empty">Teď nikoho připomínat nemusíte.</p>'}</section>
@@ -254,7 +254,7 @@ function vKlienti(){
   const due=S.clients.filter(overdue).sort((a,b)=>lastVisit(a.id)-lastVisit(b.id)),fDue=client.f==='due';
   let list=(client.q||'').trim()?findClients(client.q):S.clients.slice().sort((a,b)=>a.name.localeCompare(b.name,'cs'));
   if(fDue)list=(client.q||'').trim()?list.filter(overdue):due;
-  return `<div class="row between"><h1>Klienti</h1><button class="btn pri" data-act="newClient">+ Přidat klienta</button></div>
+  return `<div class="row between"><h1>Klienti</h1><div class="row"><button class="btn" data-act="impOpen">Nahrát ze souboru</button><button class="btn pri" data-act="newClient">+ Přidat klienta</button></div></div>
   <label>Hledat<input id="q" type="search" placeholder="Jméno nebo telefon" value="${esc(client.q||'')}" autocomplete="off"></label>
   <div class="row" role="group" aria-label="Filtr klientů"><button class="chip" aria-pressed="${!fDue}" data-act="cf" data-id="all">Všichni (${S.clients.length})</button><button class="chip" aria-pressed="${fDue}" data-act="cf" data-id="due">Čeká na připomenutí (${due.length})</button></div>
   ${fDue?`<p class="mut small" style="margin:0">Poslední návštěva víc než ${S.salon.weeks} týdnů zpátky a žádný další termín ani žádost o termín. Nejdéle čekající jsou nahoře.</p>`:''}
@@ -341,10 +341,10 @@ function vNastaveni(){
   ${tile('stranka','🌐','Moje stránka','Odkaz pro klienty, fotky, kontakty')}
   ${tile('poukazky','🎁','Poukázky',nv?nv+' platných · prodej a uplatnění':'Dárkové poukázky a platby kartou')}</div>
   <div class="grid2">
-  <form class="card" id="fSalon"><h2>Salon</h2><label>Název salonu<input name="name" value="${esc(S.salon.name)}" required></label>
+  <form class="card" id="fSalon"><h2>Firma</h2><label>Název firmy<input name="name" value="${esc(S.salon.name)}" required></label>
   <label>Připomenout po kolika týdnech<input name="weeks" type="number" min="1" max="52" value="${S.salon.weeks}"></label>
   <label>Délka kroku v kalendáři<select name="slot">${[15,30,60].map(n=>`<option value="${n}" ${S.salon.slot===n?'selected':''}>${n} min</option>`).join('')}</select></label>
-  <label>Text připomínky<textarea name="tpl">${esc(S.salon.tpl)}</textarea></label><span class="mut small">Do textu se doplní {jméno} a {salon}.</span>
+  <label>Text připomínky<textarea name="tpl">${esc(S.salon.tpl)}</textarea></label><span class="mut small">Do textu se doplní {jméno} a {firma}.</span>
   <h2>Otevírací doba</h2>${[1,2,3,4,5,6,0].map(d=>`<div class="row"><label class="chk" style="width:110px"><input type="checkbox" name="o${d}" ${o[d]?'checked':''}>${DAYSL[d]}</label><select name="f${d}" aria-label="Od">${opt(o[d]?o[d][0]:'09:00')}</select><select name="t${d}" aria-label="Do">${opt(o[d]?o[d][1]:'17:00')}</select></div>`).join('')}
   <button class="btn pri">Uložit nastavení</button></form>
   <section class="card"><h2>Pravidelné pauzy</h2><p class="mut small" style="margin:0">Třeba oběd. V tu dobu se klienti online neobjednají.</p>
@@ -452,25 +452,25 @@ function vStranka(){
   const f=(n,l,ph_,t='text')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(w[n]||'')}" placeholder="${ph_}" maxlength="200"></label>`;
   return `<button class="btn sm" data-go="nastaveni" style="align-self:flex-start">← Nastavení</button>
   <div class="row between"><h1>Moje stránka</h1><a class="btn pri" href="${esc(u)}" target="_blank" rel="noopener">Zobrazit stránku</a></div>
-  <p class="mut" style="margin:-8px 0 0">Vaše vlastní stránka salonu s objednáním. Nemusíte mít web ani doménu, stačí sdílet odkaz.</p>
+  <p class="mut" style="margin:-8px 0 0">Vaše vlastní stránka s objednáním. Nemusíte mít web ani doménu, stačí sdílet odkaz.</p>
   <div class="grid2">
   <section class="card"><h2>Odkaz na stránku</h2>
   <div class="card" style="background:var(--soft);word-break:break-all;font-weight:600">${esc(u)}</div>
   <div class="row"><button class="btn" data-act="copyTxt" data-txt="${esc(u)}">Zkopírovat odkaz</button></div>
   <p class="mut small" style="margin:0">Dejte ho do profilu na Instagramu a Facebooku, na Google nebo na vizitku.</p>
-  <h2>Fotky salonu</h2><p class="mut small" style="margin:0">Až ${MAXPH} fotek. První je hlavní, ukáže se nahoře.</p>
+  <h2>Fotky</h2><p class="mut small" style="margin:0">Až ${MAXPH} fotek. První je hlavní, ukáže se nahoře.</p>
   <div class="phgrid">${ph.map((x,i)=>`<div class="ph"><img src="${esc(x.url)}" alt="Fotka ${i+1}" loading="lazy">${i===0?'<span class="tag phmain">Hlavní</span>':''}<div class="row" style="gap:6px">${i>0?`<button class="btn sm" data-act="phMain" data-id="${i}">Jako hlavní</button>`:''}<button class="btn sm red" data-act="phDel" data-id="${i}">Smazat</button></div></div>`).join('')}</div>
   ${ph.length<MAXPH?`<label class="btn dash" style="align-items:center;justify-content:center;cursor:pointer;flex-direction:row" id="phLbl"><input type="file" id="phIn" accept="image/*" multiple style="position:absolute;width:1px;height:1px;opacity:0">+ Přidat fotky</label>`:''}
   </section>
-  <form class="card" id="fWeb"><h2>O salonu</h2>
+  <form class="card" id="fWeb"><h2>O nás</h2>
   <label>Krátký popis<textarea name="about" maxlength="600" rows="4" placeholder="Např. Kosmetický salon v centru Domažlic. Čištění pleti, řasy, obočí.">${esc(w.about||'')}</textarea></label>
   ${f('address','Adresa','Náměstí Míru 1, Domažlice')}
   ${f('phone','Telefon','+420 777 123 456','tel')}
   <h2>Sociální sítě</h2><p class="mut small" style="margin:0">Stačí vložit odkaz nebo jen jméno profilu.</p>
   ${f('instagram','Instagram','instagram.com/vas.salon')}
-  ${f('facebook','Facebook','facebook.com/vassalon')}
-  ${f('tiktok','TikTok','tiktok.com/@vassalon')}
-  ${f('website','Jiný web (nepovinné)','www.vassalon.cz')}
+  ${f('facebook','Facebook','facebook.com/vasefirma')}
+  ${f('tiktok','TikTok','tiktok.com/@vasefirma')}
+  ${f('website','Jiný web (nepovinné)','www.vasefirma.cz')}
   <button class="btn pri">Uložit</button></form></div>`;
 }
 function socialUrl(kind,v){
@@ -515,7 +515,7 @@ function sugHtml(q){
 }
 function excForm(x){
   return `<form id="fExc" data-id="${x.id||''}"><div style="display:flex;flex-direction:column;gap:12px"><h2>${x.id?'Upravit nepřítomnost':'Nastavit nepřítomnost'}</h2>
-  <div class="chips"><label class="chk"><input type="radio" name="type" value="block" ${x.type!=='open'?'checked':''}>Nebudu v salonu</label><label class="chk"><input type="radio" name="type" value="open" ${x.type==='open'?'checked':''}>Výjimečně otevřeno (např. sobota)</label></div>
+  <div class="chips"><label class="chk"><input type="radio" name="type" value="block" ${x.type!=='open'?'checked':''}>Nebudu k dispozici</label><label class="chk"><input type="radio" name="type" value="open" ${x.type==='open'?'checked':''}>Výjimečně otevřeno (např. sobota)</label></div>
   <label>Den<input name="date" type="date" value="${x.date||dkey(new Date())}" required></label>
   <label class="chk"><input type="checkbox" name="all" ${x.all?'checked':''}>Celý den</label>
   <div class="row"><label style="flex:1">Od<input name="from" type="time" step="900" value="${x.from||'09:00'}"></label><label style="flex:1">Do<input name="to" type="time" step="900" value="${x.to||'12:00'}"></label></div>
@@ -554,8 +554,71 @@ function changeBox(a){
   <button class="btn" data-act="copyTxt" data-txt="${esc(txt)}">Zkopírovat text</button><button class="btn" data-act="close">Teď ne</button></div>
   <span class="mut small">${tel||c.email?'Telefon: '+(esc(c.phone)||'—')+(c.email?' · E-mail: '+esc(c.email):'')+'. Pokud se SMS neotevře, zkopírujte text a pošlete ho z telefonu.':'U klienta chybí telefon i e-mail. Text můžete zkopírovat.'}</span>`;
 }
+// Import klientů z Excelu / CSV
+const IMP_HEAD=['Jméno','Telefon','E-mail','Poznámka','Souhlas s připomínkami'];let IMP=null;
+function impBox(msg){
+  return `<h2>Nahrát klienty ze souboru</h2>
+  <p style="margin:0">Vyberte soubor z Excelu (.xlsx) nebo CSV. První řádek mají být nadpisy sloupců: <b>Jméno</b>, Telefon, E-mail, Poznámka, Souhlas s připomínkami (ano/ne). Povinné je jen jméno.</p>
+  <span class="mut small">Klienty, které už v seznamu máte (stejný telefon nebo e-mail), přeskočíme. Hodí se i soubor stažený z tohoto diáře.</span>
+  ${msg?`<p class="note" role="alert">${esc(msg)}</p>`:''}
+  <label class="btn pri" style="align-self:flex-start;display:inline-flex;align-items:center;cursor:pointer">Vybrat soubor<input type="file" id="impIn" accept=".xlsx,.xls,.csv,text/csv" style="position:absolute;opacity:0;width:1px;height:1px"></label>
+  <div class="row"><button class="btn" data-act="impTpl">Stáhnout vzor (Excel)</button><button class="btn" data-act="close">Zavřít</button></div>`;
+}
+function csvRows(t){
+  t=t.replace(/^﻿/,'');const first=t.split(/\r?\n/)[0]||'',sep=[';',',','\t'].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+  const rows=[];let row=[],cur='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){cur+='"';i++}else q=false}else cur+=ch}
+    else if(ch==='"')q=true;else if(ch===sep){row.push(cur);cur=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(cur);rows.push(row);row=[];cur=''}
+    else cur+=ch}
+  if(cur||row.length){row.push(cur);rows.push(row)}
+  return rows;
+}
+async function impRead(file){
+  let rows;
+  if(/\.csv$/i.test(file.name)||file.type==='text/csv'){
+    const buf=await file.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('�'))t=new TextDecoder('windows-1250').decode(buf);rows=csvRows(t);
+  }else{
+    await loadScript('/vendor/xlsx-0.18.5.mini.min.js');const X=window.XLSX,wb=X.read(await file.arrayBuffer(),{type:'array'});
+    rows=X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});
+  }
+  rows=rows.map(r=>r.map(v=>String(v??'').trim())).filter(r=>r.some(Boolean));
+  if(!rows.length)throw new Error('Soubor je prázdný.');
+  const h=rows[0].map(norm),find=re=>h.findIndex(x=>re.test(x));
+  let col={name:find(/^(cele )?jmeno|^name|^klient|^zakaznik|^nazev/),last:find(/^prijmeni|^surname|^last/),phone:find(/tel|mobil|phone|cislo/),email:find(/mail/),note:find(/pozn|note|info/),consent:find(/souhlas|consent|gdpr/)};
+  if(col.name<0&&col.last>=0){col.name=col.last;col.last=-1}
+  const hasHead=Object.values(col).some(i=>i>=0);
+  if(!hasHead)col={name:0,last:-1,phone:1,email:2,note:3,consent:-1};
+  if(col.name<0)throw new Error('V souboru chybí sloupec Jméno.');
+  const data=hasHead?rows.slice(1):rows,at=(r,i)=>i>=0?(r[i]||''):'';
+  const p9=v=>digits(v).slice(-9),seenP=new Set(S.clients.map(c=>p9(c.phone)).filter(x=>x.length===9)),seenE=new Set(S.clients.map(c=>norm(c.email)).filter(Boolean)),seenN=new Set(S.clients.map(c=>norm(c.name)));
+  const res={add:[],dup:0,noName:0};
+  for(const r of data){
+    let name=at(r,col.name);if(col.last>=0&&at(r,col.last))name=(name+' '+at(r,col.last)).trim();
+    if(!name){res.noName++;continue}
+    const c={name,phone:at(r,col.phone),email:at(r,col.email),note:at(r,col.note),consent:/^(ano|a|yes|y|true|1|x|✓)$/i.test(at(r,col.consent))};
+    const kp=p9(c.phone),ke=norm(c.email);
+    if((kp.length===9&&seenP.has(kp))||(ke&&seenE.has(ke))||(!kp&&!ke&&seenN.has(norm(name)))){res.dup++;continue}
+    if(kp.length===9)seenP.add(kp);if(ke)seenE.add(ke);seenN.add(norm(name));res.add.push(c);
+  }
+  return res;
+}
+function impPreview(r){
+  const n=r.add.length;
+  return `<h2>Nahrát klienty ze souboru</h2>
+  <p style="margin:0;font-size:18px"><b>${n}</b> ${n===1?'nový klient':n>=2&&n<=4?'noví klienti':'nových klientů'}</p>
+  ${r.dup||r.noName?`<span class="mut small">${r.dup?`${r.dup} už v seznamu máte, ty přeskočíme. `:''}${r.noName?`${r.noName} ${r.noName===1?'řádek nemá':'řádků nemá'} jméno, ty přeskočíme.`:''}</span>`:''}
+  ${n?`<div class="card" style="padding:0;overflow:auto;max-height:260px"><table class="imp"><tr><th>Jméno</th><th>Telefon</th><th>E-mail</th><th>Souhlas</th></tr>${r.add.slice(0,50).map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone)}</td><td>${esc(c.email)}</td><td>${c.consent?'ano':'ne'}</td></tr>`).join('')}</table></div>${n>50?`<span class="mut small">…a dalších ${n-50}.</span>`:''}`:''}
+  <div class="row">${n?`<button class="btn pri" data-act="impGo">Nahrát ${n} ${n===1?'klienta':n<=4?'klienty':'klientů'}</button>`:''}<button class="btn" data-act="impOpen">Vybrat jiný soubor</button><button class="btn" data-act="close">Zavřít</button></div>`;
+}
+document.addEventListener('change',async e=>{
+  if(e.target.id!=='impIn'||!e.target.files.length)return;
+  const f=e.target.files[0];modal('<h2>Nahrát klienty ze souboru</h2><div class="loader sm" role="status" aria-label="Načítám"><span></span></div>');
+  try{IMP=await impRead(f);modal(impPreview(IMP))}catch(err){console.error(err);modal(impBox(err.message&&/^(Soubor|V souboru)/.test(err.message)?err.message:'Soubor se nepodařilo přečíst. Zkontrolujte, že je to Excel (.xlsx) nebo CSV.'))}
+});
 function remindBox(c){
-  const first=c.name.split(' ')[0],txt=S.salon.tpl.replaceAll('{jméno}',first).replaceAll('{salon}',S.salon.name);
+  const first=c.name.split(' ')[0],txt=S.salon.tpl.replaceAll('{jméno}',first).replaceAll('{firma}',S.salon.name).replaceAll('{salon}',S.salon.name);
   const tel=(c.phone||'').replace(/\s/g,'');
   return `<h2>Připomínka pro ${esc(c.name)}</h2>${c.consent?'':'<p class="note">Klient nemá zaškrtnutý souhlas s připomínkami. Zprávu posílejte jen pokud o ni stojí.</p>'}
   <div class="card" style="background:var(--soft)">${esc(txt)}</div>
@@ -566,7 +629,7 @@ function remindBox(c){
 }
 
 document.addEventListener('click',async e=>{
-  const g=e.target.closest('[data-go]');if(g){close();go(g.dataset.go);return}
+  const g=e.target.closest('[data-go]');if(g){if(S&&salonRow){close();go(g.dataset.go)}return}
   if(suppress){suppress=false;return}
   const col=e.target.closest('.col');
   if(col&&!e.target.closest('.ap,.blk')){
@@ -599,6 +662,9 @@ document.addEventListener('click',async e=>{
     case 'cf':client.f=id;go('klienti');break;
     case 'openClient':modal(clientBox(cById(id)));break;
     case 'newClient':modal(clientForm({consent:false}));break;
+    case 'impOpen':modal(impBox());break;
+    case 'impTpl':{await loadScript('/vendor/xlsx-0.18.5.mini.min.js');const X=window.XLSX,wb=X.utils.book_new(),ws=X.utils.aoa_to_sheet([IMP_HEAD,['Jana Nováková','+420 777 123 456','jana@email.cz','citlivá pleť','ano']]);ws['!cols']=IMP_HEAD.map(h=>({wch:Math.max(16,h.length+2)}));X.utils.book_append_sheet(wb,ws,'Klienti');X.writeFile(wb,'Vzor_klienti.xlsx');break}
+    case 'impGo':{const n=IMP.add.length;IMP.add.forEach(c=>S.clients.push({id:uid(),...c}));IMP=null;save();close();client.f='all';toast=n===1?'Nahrán 1 klient.':n<5?'Nahráni '+n+' klienti.':'Nahráno '+n+' klientů.';render();break}
     case 'editClient':modal(clientForm(cById(id)));break;
     case 'delClient':if(b.dataset.sure){S.clients=S.clients.filter(c=>c.id!==id);S.appts=S.appts.filter(a=>a.clientId!==id);save();close();go('klienti')}else{b.dataset.sure=1;b.textContent='Opravdu smazat i s návštěvami?'}break;
     case 'remind':modal(remindBox(cById(id)));break;
@@ -925,19 +991,19 @@ function startRealtime(){
 }
 
 function authShell(inner){
-  document.getElementById('nav').innerHTML='';document.getElementById('brand').textContent='Diář pro salon';
+  document.getElementById('nav').innerHTML='';document.getElementById('brand').textContent='Diář a objednávky';
   document.getElementById('app').innerHTML=`<div class="auth card">${authMsg?`<p class="note" role="status">${esc(authMsg)}</p>`:''}${inner}</div>`;
   const f=document.querySelector('.auth input');f&&f.focus();
 }
 function renderAuth(){
   const v=authView;
   if(v==='login')authShell(`<h1>Přihlášení</h1><form id="aLogin" style="display:flex;flex-direction:column;gap:12px"><label>E-mail<input name="email" type="email" required autocomplete="email"></label><label>Heslo<input name="pass" type="password" required autocomplete="current-password"></label><button class="btn pri">Přihlásit se</button></form>
-    <div class="row"><button class="btn sm" data-auth="register">Nový salon – registrace</button><button class="btn sm" data-auth="forgot">Zapomenuté heslo</button></div>`);
-  if(v==='register')authShell(`<h1>Registrace salonu</h1><form id="aReg" style="display:flex;flex-direction:column;gap:12px"><label>E-mail<input name="email" type="email" required autocomplete="email"></label><label>Heslo (aspoň 8 znaků)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn pri">Vytvořit účet</button></form><button class="btn sm" data-auth="login">Už mám účet</button>`);
+    <div class="row"><button class="btn sm" data-auth="register">Nová registrace</button><button class="btn sm" data-auth="forgot">Zapomenuté heslo</button></div>`);
+  if(v==='register')authShell(`<h1>Registrace</h1><form id="aReg" style="display:flex;flex-direction:column;gap:12px"><label>E-mail<input name="email" type="email" required autocomplete="email"></label><label>Heslo (aspoň 8 znaků)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn pri">Vytvořit účet</button></form><button class="btn sm" data-auth="login">Už mám účet</button>`);
   if(v==='forgot')authShell(`<h1>Zapomenuté heslo</h1><form id="aForgot" style="display:flex;flex-direction:column;gap:12px"><label>E-mail<input name="email" type="email" required autocomplete="email"></label><button class="btn pri">Poslat odkaz na nové heslo</button></form><button class="btn sm" data-auth="login">Zpět na přihlášení</button>`);
   if(v==='newpass')authShell(`<h1>Nové heslo</h1><form id="aNew" style="display:flex;flex-direction:column;gap:12px"><label>Nové heslo (aspoň 8 znaků)<input name="pass" type="password" minlength="8" required autocomplete="new-password"></label><button class="btn pri">Uložit heslo</button></form>`);
-  if(v==='setup')authShell(`<h1>Váš salon</h1><p class="mut" style="margin:0">Ještě název a adresu objednávkové stránky.</p><form id="aSetup" style="display:flex;flex-direction:column;gap:12px"><label>Název salonu<input name="name" required maxlength="80" id="sName"></label>
-    <label>Adresa pro klienty<input name="slug" required id="sSlug" pattern="[a-z0-9][a-z0-9\\-]{2,40}" placeholder="napr-salon-novak"></label><span class="mut small">Odkaz bude: ${esc(location.origin)}/s/<b id="sPrev">…</b></span><button class="btn pri">Začít používat diář</button></form><button class="btn sm" data-act="logout">Odhlásit se</button>`);
+  if(v==='setup')authShell(`<h1>Vaše firma</h1><p class="mut" style="margin:0">Ještě název a adresu objednávkové stránky.</p><form id="aSetup" style="display:flex;flex-direction:column;gap:12px"><label>Název firmy<input name="name" required maxlength="80" id="sName"></label>
+    <label>Adresa pro klienty<input name="slug" required id="sSlug" pattern="[a-z0-9][a-z0-9\\-]{2,40}" placeholder="napr-studio-novak"></label><span class="mut small">Odkaz bude: ${esc(location.origin)}/s/<b id="sPrev">…</b></span><button class="btn pri">Začít používat diář</button></form><button class="btn sm" data-act="logout">Odhlásit se</button>`);
   authMsg='';
 }
 const AUTH_ERR=m=>/Invalid login/i.test(m)?'Špatný e-mail nebo heslo.':/not confirmed/i.test(m)?'Nejdřív potvrďte e-mail – odkaz přišel do schránky.':/already registered/i.test(m)?'Tenhle e-mail už má účet. Přihlaste se.':/rate limit/i.test(m)?'Moc pokusů za sebou. Zkuste to za chvíli.':'Nepovedlo se: '+m;
@@ -966,7 +1032,7 @@ async function openSalon(){
   const {data:{user}}=await sb.auth.getUser();if(!user){authView='login';renderAuth();return}
   userEmail=user.email||'';
   const {data,error}=await sb.from('salons').select('*').maybeSingle();
-  if(error){authMsg='Nepodařilo se načíst salon: '+error.message;authView='login';renderAuth();return}
+  if(error){authMsg='Nepodařilo se načíst účet: '+error.message;authView='login';renderAuth();return}
   if(!data){authView='setup';renderAuth();return}
   salonRow=data;document.getElementById('app').innerHTML='<div class="loader" role="status" aria-label="Načítám"><span></span></div>';
   try{await fetchAnns();build(await fetchRows())}catch(e){document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst data. Zkontrolujte internet a obnovte stránku.</p>';return}
