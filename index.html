@@ -408,7 +408,7 @@ function payCard(){
 function notifyHint(){return `<span class="mut small">V portálu Comgate u propojení obchodu vyplňte <b>URL pro předání výsledku platby</b>:<br><code style="user-select:all;word-break:break-all">${esc(location.origin)}/api/pay-notify?p=comgate</code></span>`}
 function vsSet(){return S.salon.vouchers||(S.salon.vouchers={on:false,services:true,amounts:[500,1000,2000],custom:true,months:12})}
 function vPoukazky(){
-  if(!VOU.loaded)loadVou().then(()=>{if(view==='poukazky')render()});
+  if(!VOU.loaded&&!VOU.loading)loadVou().then(()=>{if(view==='poukazky'&&VOU.loaded)render()});
   if(!VOU.st&&!VOU.stBusy){VOU.stBusy=true;payStatus().finally(()=>VOU.stBusy=false)}
   const vs=vsSet();
   const q=norm(VOU.q),list=VOU.list.filter(v=>!q||norm(v.code+' '+v.recipient+' '+v.buyer_name+' '+v.title).includes(q));
