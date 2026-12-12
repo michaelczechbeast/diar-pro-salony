@@ -78,7 +78,7 @@ function gopay(g) {
   };
   return {
     async verify() {
-      try { const r = await api('GET', '/eshops/eshop/' + encodeURIComponent(g.account_id) + '/payment-instruments/CZK'); return r.ok ? { ok: true } : { ok: false, why: 'GOID' }; }
+      try { const r = await api('GET', '/eshops/eshop/' + encodeURIComponent(g.account_id) + '/payment-instruments/CZK'); if (!r.ok) console.error('gopay verify', r.status, JSON.stringify(r.j).slice(0, 500)); return r.ok ? { ok: true } : { ok: false, why: 'GOID' }; }
       catch (e) { if (e.auth) return { ok: false, why: 'AUTH' }; throw e; }
     },
     async create(o) {
