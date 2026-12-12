@@ -59,15 +59,17 @@ function show(v,fresh){
   const sh=document.getElementById('sh');if(sh)sh.onclick=()=>navigator.share({title:'Dárková poukázka – '+v.salon,url:location.href}).catch(()=>{});
 }
 (async()=>{
-  const q=new URLSearchParams(location.search);let t=q.get('t');const sid=q.get('session_id'),s=q.get('s');let fresh=false;
-  if(!t&&sid&&s){
-    for(let i=0;i<8;i++){
-      let j={};try{const r=await fetch('/api/voucher-confirm?session_id='+encodeURIComponent(sid)+'&s='+encodeURIComponent(s),{cache:'no-store'});j=await r.json().catch(()=>({}))}catch(_){}
+  const q=new URLSearchParams(location.search);let t=q.get('t');const oid=q.get('o');let fresh=false;
+  if(!t&&oid){
+    let j={};
+    for(let i=0;i<10;i++){
+      j={};try{const r=await fetch('/api/voucher-confirm?o='+encodeURIComponent(oid),{cache:'no-store'});j=await r.json().catch(()=>({}))}catch(_){}
       if(j.token){t=j.token;fresh=true;history.replaceState(null,'','/poukazka?t='+encodeURIComponent(t));break}
-      if(!j.pending&&i>1)break;
-      app.innerHTML='<div class="loader" role="status"><span></span></div><p class="mut" style="text-align:center;margin-top:-20vh">Ověřujeme platbu…</p>';await sleep(2000);
+      if(j.cancelled||(!j.pending&&i>1))break;
+      app.innerHTML='<div class="loader" role="status"><span></span></div><p class="mut" style="text-align:center;margin-top:-20vh">Ověřujeme platbu…</p>';await sleep(2500);
     }
-    if(!t)return fail('Platbu se zatím nepodařilo ověřit. Pokud byly peníze strženy, poukázka se vystaví automaticky. Ozvěte se prosím prodejci poukázky.');
+    if(!t&&j.cancelled){app.innerHTML=`<p class="note">Platba neproběhla, poukázka se nevystavila. Peníze vám nebyly strženy.</p>${j.slug?`<div class="row"><a class="btn" href="/s/${encodeURIComponent(j.slug)}?poukazka=zruseno#vou">Zkusit znovu</a></div>`:''}`;return}
+    if(!t)return fail('Platba se zatím nepotvrdila. Jakmile ji brána potvrdí, poukázka se vystaví automaticky. Zkuste tuto stránku obnovit za pár minut, nebo se ozvěte prodejci poukázky.');
   }
   if(!/^[0-9a-f-]{36}$/i.test(t||''))return fail('Odkaz na poukázku není úplný.');
   let cfg=null;try{cfg=await (await fetch('/api/config',{cache:'no-store'})).json()}catch(_){}

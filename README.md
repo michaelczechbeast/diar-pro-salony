@@ -59,17 +59,18 @@ Supabase → **Table Editor → salons** → u salonu `active` = `false`. Objedn
 Supabase → **Table Editor → announcements → Insert row**: vyplňte `title` (nadpis) a `body` (text).
 `salon_id` nechte prázdné = zpráva pro všechny salony, nebo vyberte jeden salon. Salony ji uvidí hned ve zvonečku.
 
-## Dárkové poukázky a platby kartou (Stripe Connect)
+## Dárkové poukázky a online platby (GoPay, Comgate)
 
-Každý salon si připojí vlastní Stripe účet, peníze jdou přímo jemu.
+Každá firma má vlastní smlouvu s GoPay nebo Comgate a v diáři (Nastavení → Poukázky) vyplní své přístupové údaje.
+Peníze jdou přímo firmě. Hesla k branám ukládá jen server a jsou šifrovaná.
 
 Proměnné prostředí ve Vercelu (jen na serveru, nikdy s předponou NEXT_PUBLIC_):
-- `STRIPE_SECRET_KEY`: tajný klíč platformy (nejdřív `sk_test_…`, potom `sk_live_…`)
-- `STRIPE_WEBHOOK_SECRET`: `whsec_…` z webhooku níže
 - `SUPABASE_SERVICE_ROLE_KEY` (nebo `SUPABASE_SECRET_KEY`): obvykle už doplnila integrace Supabase
+- `PAY_ENC_KEY`: náhodný dlouhý řetězec (aspoň 32 znaků) pro šifrování hesel k branám. Po nastavení už neměnit, jinak se uložené údaje musí zadat znovu.
+- `APP_URL` (nepovinné): veřejná adresa webu, např. `https://diarko.cz`
 
-Ve Stripe: zapnout Connect, pak Developers → Webhooks → Add endpoint, „Events on Connected accounts“,
-URL `https://<váš-web>/api/stripe-webhook`, události `checkout.session.completed`,
-`checkout.session.async_payment_succeeded`, `account.updated`.
+GoPay posílá výsledek platby na adresu, kterou diář předá u každé platby. U Comgate musí firma v portálu vyplnit
+URL pro předání výsledku platby `https://<váš-web>/api/pay-notify?p=comgate` (diář ji v nastavení ukáže).
+Nedokončené platby se navíc dohledají při otevření stránky Poukázky.
 
-Databáze: `supabase/005_poukazky.sql`.
+Databáze: `supabase/005_poukazky.sql` a `supabase/007_gopay_comgate.sql`.

@@ -339,7 +339,7 @@ function vNastaveni(){
   return `<h1>Nastavení</h1>
   <div class="hubs">${tile('sluzby','✂︎','Služby',S.services.length+' '+(S.services.length===1?'služba':S.services.length>=2&&S.services.length<=4?'služby':'služeb')+' · ceny, délky, popisy')}
   ${tile('stranka','🌐','Moje stránka','Odkaz pro klienty, fotky, kontakty')}
-  ${tile('poukazky','🎁','Poukázky',nv?nv+' platných · prodej a uplatnění':'Dárkové poukázky a platby kartou')}</div>
+  ${tile('poukazky','🎁','Poukázky',nv?nv+' platných · prodej a uplatnění':'Dárkové poukázky a online platby')}</div>
   <div class="grid2">
   <form class="card" id="fSalon"><h2>Firma</h2><label>Název firmy<input name="name" value="${esc(S.salon.name)}" required></label>
   <label>Připomenout po kolika týdnech<input name="weeks" type="number" min="1" max="52" value="${S.salon.weeks}"></label>
@@ -362,43 +362,69 @@ function vNastaveni(){
 
 const MAXPH=10;
 /* ===== Poukázky ===== */
-let VOU={list:[],pay:null,st:null,loaded:false,loading:false,q:'',busy:false};
+let VOU={list:[],st:null,loaded:false,loading:false,q:'',busy:false,edit:false,prov:'',msg:''};
 async function loadVou(){
   if(VOU.loading)return;VOU.loading=true;
-  try{const [v,p]=await Promise.all([sb.from('vouchers').select('*').order('created_at',{ascending:false}).limit(300),sb.from('salon_pay').select('*').maybeSingle()]);
-    if(!v.error)VOU.list=v.data||[];if(!p.error)VOU.pay=p.data||null;VOU.loaded=true}catch(e){console.error(e)}
+  try{const v=await sb.from('vouchers').select('*').order('created_at',{ascending:false}).limit(300);
+    if(!v.error)VOU.list=v.data||[];VOU.loaded=true}catch(e){console.error(e)}
   VOU.loading=false;
 }
-async function apiAuth(path,method='GET'){
+async function apiAuth(path,method='GET',body){
   const {data:{session}}=await sb.auth.getSession();
-  const r=await fetch(path,{method,headers:{Authorization:'Bearer '+(session?session.access_token:'')},cache:'no-store'});
+  const h={Authorization:'Bearer '+(session?session.access_token:'')};if(body)h['Content-Type']='application/json';
+  const r=await fetch(path,{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'});
   let j={};try{j=await r.json()}catch(_){}
   if(!r.ok)throw Object.assign(new Error(j.error||'HTTP '+r.status),{code:j.error});return j;
 }
-async function payStatus(){try{VOU.st=await apiAuth('/api/stripe-status');await loadVou()}catch(e){VOU.st={err:true}}if(view==='poukazky')render()}
+async function payStatus(){try{VOU.st=await apiAuth('/api/pay-setup');if(VOU.st.fixed)VOU.loaded=false;await loadVou()}catch(e){VOU.st={err:true}}if(view==='poukazky')render()}
+const PROV={gopay:'GoPay',comgate:'Comgate'};
+function payCard(){
+  const st=VOU.st,g=st&&st.gateway;
+  if(!st)return '<section class="card"><h2>Online platby</h2><div class="loader sm" role="status" aria-label="Načítám"><span></span></div></section>';
+  if(st.err)return '<section class="card"><h2>Online platby</h2><p class="note" style="margin:0">Stav plateb se nepodařilo načíst.</p><button class="btn sm" data-act="payCheck">Zkusit znovu</button></section>';
+  if(st.configured===false)return '<section class="card"><h2>Online platby</h2><p class="note" style="margin:0">Online platby zatím nejsou v diáři zapnuté. Ozveme se, jakmile budou.</p></section>';
+  if(g&&g.ok&&!VOU.edit)return `<section class="card"><h2>Online platby</h2><p style="margin:0"><b style="color:var(--acc)">✓ Platby jsou aktivní přes ${PROV[g.provider]}.</b> Peníze za poukázky chodí přímo na váš účet u brány.</p>
+    ${g.test?'<p class="note" style="margin:0">Zapnutý <b>testovací režim</b>: platby nejsou skutečné. Až vše vyzkoušíte, testovací režim vypněte.</p>':''}
+    ${g.provider==='comgate'?notifyHint():''}
+    <div class="row"><button class="btn sm" data-act="payEdit">Změnit údaje</button><button class="btn sm red" data-act="payOff">Odpojit</button></div></section>`;
+  const pv=VOU.prov||(g&&g.provider)||'',same=g&&g.provider===pv;
+  return `<form class="card" id="fPay"><h2>Online platby</h2>
+  ${g&&!g.ok&&!VOU.msg?'<p class="note" role="alert" style="margin:0">Brána uložené údaje nepřijala. Zkontrolujte je prosím.</p>':''}
+  ${VOU.msg?`<p class="note" role="alert" style="margin:0">${esc(VOU.msg)}</p>`:''}
+  <p style="margin:0">Aby klienti mohli poukázky zaplatit online, propojte diář se svou platební bránou. Peníze půjdou přímo vám.</p>
+  <div class="row" role="radiogroup" aria-label="Platební brána">${Object.entries(PROV).map(([k,l])=>`<label class="chk" style="flex:1 1 140px;border:1px solid ${pv===k?'var(--acc)':'var(--line)'};border-radius:12px;padding:10px 12px"><input type="radio" name="provider" value="${k}" ${pv===k?'checked':''} data-act="payProv" data-id="${k}"><b>${l}</b></label>`).join('')}</div>
+  ${pv==='gopay'?`<label>GoID<input name="account_id" inputmode="numeric" autocomplete="off" value="${esc(same?g.account_id:'')}" placeholder="např. 8123456789" required></label>
+    <label>ClientID<input name="client_id" autocomplete="off" value="${esc(same?g.client_id:'')}" required></label>
+    <label>ClientSecret<input name="secret" type="password" autocomplete="new-password" ${same?'placeholder="Ponechat uložené"':'required'}></label>
+    <span class="mut small">Údaje vám pošle GoPay e-mailem po schválení účtu. GoID najdete i v obchodním účtu GoPay.</span>`:
+   pv==='comgate'?`<label>Identifikátor e-shopu (Merchant)<input name="account_id" autocomplete="off" value="${esc(same?g.account_id:'')}" required></label>
+    <label>Heslo<input name="secret" type="password" autocomplete="new-password" ${same?'placeholder="Ponechat uložené"':'required'}></label>
+    <span class="mut small">Najdete je v Klientském portálu Comgate: Nastavení obchodu → Propojení obchodu.</span>${notifyHint()}`:
+   '<span class="mut small">Vyberte bránu, se kterou máte smlouvu. Když ještě žádnou nemáte, založte si účet u GoPay nebo Comgate. Schválení obvykle trvá několik dní.</span>'}
+  ${pv?`<label class="chk"><input type="checkbox" name="test" ${g&&same&&g.test?'checked':''}>Testovací režim (platby nejsou skutečné)</label>
+  <div class="row"><button class="btn pri">Uložit a ověřit</button>${g&&g.ok?'<button type="button" class="btn" data-act="payCancel">Zrušit</button>':''}</div>`:''}
+  </form>`;
+}
+function notifyHint(){return `<span class="mut small">V portálu Comgate u propojení obchodu vyplňte <b>URL pro předání výsledku platby</b>:<br><code style="user-select:all;word-break:break-all">${esc(location.origin)}/api/pay-notify?p=comgate</code></span>`}
 function vsSet(){return S.salon.vouchers||(S.salon.vouchers={on:false,services:true,amounts:[500,1000,2000],custom:true,months:12})}
 function vPoukazky(){
-  if(!VOU.loaded){loadVou().then(()=>{if(view==='poukazky')render()});if(!VOU.st)payStatus()}
-  const vs=vsSet(),st=VOU.st||{},on=!!(VOU.pay&&VOU.pay.charges_enabled)||!!st.charges_enabled,conn=!!(VOU.pay&&VOU.pay.stripe_account)||!!st.connected;
+  if(!VOU.loaded)loadVou().then(()=>{if(view==='poukazky')render()});
+  if(!VOU.st&&!VOU.stBusy){VOU.stBusy=true;payStatus().finally(()=>VOU.stBusy=false)}
+  const vs=vsSet();
   const q=norm(VOU.q),list=VOU.list.filter(v=>!q||norm(v.code+' '+v.recipient+' '+v.buyer_name+' '+v.title).includes(q));
   const fdate=d=>{const x=new Date(d);return x.getDate()+'. '+(x.getMonth()+1)+'. '+x.getFullYear()};
   const today=dkey(new Date());
   const tag=v=>v.status==='redeemed'?'<span class="tag" style="background:var(--soft);color:var(--mut)">Uplatněná</span>':v.status==='cancelled'?'<span class="tag" style="background:var(--soft);color:var(--red)">Zrušená</span>':v.valid_until<today?'<span class="tag" style="background:var(--soft);color:var(--red)">Propadlá</span>':'<span class="tag" style="background:var(--okBg);color:var(--acc)">Platná</span>';
   return `<button class="btn sm" data-go="nastaveni" style="align-self:flex-start">← Nastavení</button>
   <h1>Dárkové poukázky</h1><div class="grid2">
-  <section class="card"><h2>Platby kartou</h2>
-  ${st.configured===false?'<p class="note" style="margin:0">Platby kartou zatím nejsou na portálu zapnuté. Ozveme se, jakmile budou.</p>':
-   on?'<p style="margin:0"><b style="color:var(--acc)">✓ Platby kartou jsou aktivní.</b> Peníze za poukázky chodí přímo na váš účet ve Stripe.</p>':
-   conn?'<p style="margin:0">Stripe ještě ověřuje vaše údaje, nebo nejsou kompletní.</p><button class="btn pri" data-act="payConnect">Dokončit nastavení plateb</button><button class="btn sm" data-act="payCheck">Zkontrolovat znovu</button>':
-   '<p style="margin:0">Aby klienti mohli poukázky platit kartou, připojte si účet Stripe. Peníze půjdou přímo vám.</p><p class="mut small" style="margin:0">Zabere to asi 10 minut. Budete potřebovat IČO, číslo účtu a doklad totožnosti.</p><button class="btn pri" data-act="payConnect">Připojit platby kartou</button>'}
-  </section>
+  ${payCard()}
   <form class="card" id="fVou"><h2>Co nabízet</h2>
   <label class="chk"><input type="checkbox" name="on" ${vs.on?'checked':''}>Prodávat poukázky na mé stránce</label>
   <label class="chk"><input type="checkbox" name="services" ${vs.services?'checked':''}>Poukázky na služby (cena podle služby)</label>
   <label>Poukázky na částku (Kč, oddělte čárkou)<input name="amounts" value="${esc((vs.amounts||[]).join(', '))}" placeholder="500, 1000, 2000"></label>
   <label class="chk"><input type="checkbox" name="custom" ${vs.custom?'checked':''}>Kupující může zadat vlastní částku (200–20 000 Kč)</label>
   <label>Platnost<select name="months">${[6,12,24].map(n=>`<option value="${n}" ${(+vs.months||12)===n?'selected':''}>${n} měsíců</option>`).join('')}</select></label>
-  ${vs.on&&!on?'<p class="note" style="margin:0">Na stránce se poukázky ukážou, až budou platby kartou aktivní.</p>':''}
+  ${vs.on&&VOU.st&&!(VOU.st.gateway&&VOU.st.gateway.ok)?'<p class="note" style="margin:0">Na stránce se poukázky ukážou, až propojíte platební bránu.</p>':''}
   <button class="btn pri">Uložit</button></form></div>
   <section class="card"><div class="row between"><h2>Prodané poukázky (${VOU.list.length})</h2><input id="vq" placeholder="Hledat kód nebo jméno" value="${esc(VOU.q)}" style="max-width:260px"></div>
   ${list.map(v=>`<div class="item"><div><div style="font-weight:700;letter-spacing:.04em">${esc(v.code)} ${tag(v)}</div><div>${esc(v.title)}${v.kind==='service'?' · '+kc(v.amount):''}</div>
@@ -641,8 +667,10 @@ document.addEventListener('click',async e=>{
   switch(act){
     case 'close':close();break;
     case 'bell':document.getElementById('live').hidden=true;modal(bellPanel());S.salon.seenAt=Date.now();save();updateBell();break;
-    case 'payConnect':{if(VOU.busy)break;VOU.busy=true;b.disabled=true;b.textContent='Otevírám Stripe…';
-      try{const j=await apiAuth('/api/stripe-connect','POST');location.href=j.url}catch(e){VOU.busy=false;toast=e.code==='NOT_CONFIGURED'?'Platby kartou zatím nejsou na portálu zapnuté.':'Stripe se nepodařilo otevřít. Zkuste to prosím znovu.';render()}break}
+    case 'payProv':VOU.prov=id;VOU.msg='';render();break;
+    case 'payEdit':VOU.edit=true;VOU.prov='';VOU.msg='';render();break;
+    case 'payCancel':VOU.edit=false;VOU.prov='';VOU.msg='';render();break;
+    case 'payOff':{if(!confirm('Odpojit platební bránu? Na vaší stránce se přestanou prodávat poukázky online.'))break;try{VOU.st=await apiAuth('/api/pay-setup','DELETE');VOU.edit=false;VOU.prov='';toast='Platební brána je odpojená.'}catch(e){toast='Odpojení se nepovedlo. Zkuste to prosím znovu.'}render();break}
     case 'payCheck':b.textContent='Kontroluji…';await payStatus();break;
     case 'vouUse':{const v=VOU.list.find(x=>x.id===id);if(v&&v.valid_until<dkey(new Date())&&!confirm('Poukázka už propadla. Přesto uplatnit?'))break;await vouSet(id,'redeemed');break}
     case 'vouUndo':await vouSet(id,'paid');break;
@@ -860,6 +888,13 @@ document.addEventListener('submit',e=>{
     const v=vById(f.dataset.id);if(v)Object.assign(v,data);else S.services.push({id:uid(),...data});
     save();close();render();
   }
+  if(f.id==='fPay'){
+    const btn=f.querySelector('.btn.pri');btn.disabled=true;btn.textContent='Ověřuji…';
+    apiAuth('/api/pay-setup','POST',{provider:g('provider'),account_id:g('account_id'),client_id:g('client_id'),secret:F.get('secret')||'',test:!!F.get('test')})
+      .then(j=>{VOU.st=j;const ok=j.gateway&&j.gateway.ok;VOU.msg=ok?'':j.why==='GOID'?'GoID nesedí. Zkontrolujte ho prosím.':'Brána údaje nepřijala. Zkontrolujte je prosím (a jestli je správně zapnutý testovací režim).';if(ok){VOU.edit=false;VOU.prov='';toast='Platby jsou propojené přes '+PROV[j.gateway.provider]+'.'}render()})
+      .catch(e=>{VOU.msg=e.code==='FIELDS'?'Vyplňte prosím všechna pole.':'Uložení se nepovedlo. Zkuste to prosím znovu.';render()});
+    return;
+  }
   if(f.id==='fVou'){
     const vs=vsSet();vs.on=!!F.get('on');vs.services=!!F.get('services');vs.custom=!!F.get('custom');vs.months=+g('months')||12;
     vs.amounts=[...new Set(g('amounts').split(/[,;]+/).map(x=>Math.round(+x.replace(/[^\d]/g,''))).filter(n=>n>=100&&n<=50000))].sort((a,b)=>a-b).slice(0,8);
@@ -1037,7 +1072,6 @@ async function openSalon(){
   salonRow=data;document.getElementById('app').innerHTML='<div class="loader" role="status" aria-label="Načítám"><span></span></div>';
   try{await fetchAnns();build(await fetchRows())}catch(e){document.getElementById('app').innerHTML='<p class="note">Nepodařilo se načíst data. Zkontrolujte internet a obnovte stránku.</p>';return}
   {const [hv,hs]=decodeURIComponent(location.hash.slice(1)).split('/');if(['klienti','kalendar','sluzby','stranka','poukazky','nastaveni'].includes(hv))view=hv;else if(hv==='klient'&&cById(hs)){view='klient';sel=hs}}
-  const sp=new URLSearchParams(location.search).get('stripe');if(sp){history.replaceState(null,'',location.pathname);view='poukazky';payStatus()}
   loadVou().then(updateBell);
   render();setSync('ok');startRealtime();
   if(!openSalon.poll){openSalon.poll=setInterval(refresh,45000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()})}

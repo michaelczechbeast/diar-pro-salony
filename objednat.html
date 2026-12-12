@@ -97,8 +97,8 @@ function vouSection(){
   <label>Věnování (nepovinné)<textarea name="message" maxlength="200" placeholder="Např. Všechno nejlepší k narozeninám!">${esc(vo.message||'')}</textarea></label>
   <label>Vaše jméno<input name="buyer_name" required maxlength="80" autocomplete="name" value="${esc(vo.buyer_name||'')}"></label>
   <label>Váš e-mail<input name="buyer_email" type="email" required maxlength="120" autocomplete="email" value="${esc(vo.buyer_email||'')}"></label>
-  <button class="btn" ${custom&&!(amt>=200&&amt<=20000)?'disabled':''}>Zaplatit kartou${amt?' '+kc(amt):''}</button>
-  <span class="mut small">Platba proběhne bezpečně přes Stripe a peníze dostane přímo ${esc(P.name)}. Poukázku hned po zaplacení zobrazíme, můžete ji vytisknout nebo poslat dál. Platí ${+V.months||12} měsíců.</span></form>`:''}`;
+  <button class="btn" ${custom&&!(amt>=200&&amt<=20000)?'disabled':''}>Zaplatit${amt?' '+kc(amt):''}</button>
+  <span class="mut small">Zaplatíte kartou nebo převodem přes bránu ${P.pay_provider==='comgate'?'Comgate':'GoPay'}, peníze dostane přímo ${esc(P.name)}. Poukázku hned po zaplacení zobrazíme, můžete ji vytisknout nebo poslat dál. Platí ${+V.months||12} měsíců.</span></form>`:''}`;
 }
 let lbI=0;
 const lbList=()=>((P&&P.web&&P.web.photos)||[]).map(x=>okUrl(x&&x.url)).filter(Boolean);
@@ -206,7 +206,7 @@ document.addEventListener('keydown',e=>{const l=document.getElementById('lb');if
 l.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
 l.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))lbShow(lbI+(dx<0?1:-1))},{passive:true})}
 document.addEventListener('input',e=>{
-  if(e.target.id==='vcust'){vo.custom=e.target.value;const b=document.querySelector('#fv .btn');if(b){const n=+vo.custom||0;b.disabled=!(n>=200&&n<=20000);b.textContent='Zaplatit kartou'+(n?' '+kc(n):'')}}
+  if(e.target.id==='vcust'){vo.custom=e.target.value;const b=document.querySelector('#fv .btn');if(b){const n=+vo.custom||0;b.disabled=!(n>=200&&n<=20000);b.textContent='Zaplatit'+(n?' '+kc(n):'')}}
   const f=e.target.form;if(f&&f.id==='fv')vo[e.target.name]=e.target.value;
 });
 document.addEventListener('submit',async e=>{
@@ -215,7 +215,7 @@ document.addEventListener('submit',async e=>{
     const k=vo.k||'',body={slug,buyer_name:g('buyer_name'),buyer_email:g('buyer_email'),recipient:g('recipient'),message:g('message')};
     if(k.startsWith('s:')){body.kind='service';body.service_id=k.slice(2)}else{body.kind='amount';body.amount=k==='custom'?+vo.custom:+k.slice(2)}
     let j={};try{const r=await fetch('/api/voucher-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});j=await r.json().catch(()=>({}));if(r.ok&&j.url){location.href=j.url;return}}catch(_){}
-    vo.msg={BAD_EMAIL:'Zkontrolujte prosím e-mail.',BAD_NAME:'Vyplňte prosím své jméno.',AMOUNT:'Tuhle částku nejde objednat. Zkuste jinou.',NO_PAY:'Platby kartou teď nejsou dostupné.'}[j.error]||'Platbu se nepodařilo připravit. Zkuste to prosím znovu.';
+    vo.msg={BAD_EMAIL:'Zkontrolujte prosím e-mail.',BAD_NAME:'Vyplňte prosím své jméno.',AMOUNT:'Tuhle částku nejde objednat. Zkuste jinou.',NO_PAY:'Online platby teď nejsou dostupné.'}[j.error]||'Platbu se nepodařilo připravit. Zkuste to prosím znovu.';
     render();document.getElementById('vou')?.scrollIntoView();return}
   e.preventDefault();const f=e.target,F=new FormData(f),g=k=>(F.get(k)||'').toString().trim(),btn=f.querySelector('.btn');
   btn.disabled=true;btn.textContent='Odesílám…';
